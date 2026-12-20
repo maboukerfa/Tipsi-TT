@@ -1,0 +1,884 @@
+:root {
+  --text: #f3f0f7;
+  --hint: #aaa0b8;
+  --page: #0f0a19;
+  --card: #171123;
+  --border: #362c45;
+  --accent: #cfa0f5;
+  --button: #7a2db0;
+  --series: #b558e8;
+  --error: #ff9b91;
+  --success: #8fe3c4;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  color: var(--text);
+  background: var(--page);
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+fieldset {
+  margin-top: 1.5rem;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* 1rem at least: iPhones zoom in on smaller fields. */
+input,
+select,
+button {
+  font: inherit;
+}
+
+button {
+  width: 100%;
+  margin-top: 1.5rem;
+  padding: 0.875rem;
+  border: 0;
+  border-radius: 0.5rem;
+  color: #fff;
+  background: var(--button);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.hint {
+  margin-top: 0.5rem;
+  color: var(--hint);
+  font-size: 0.875rem;
+}
+
+.error {
+  margin-top: 1.5rem;
+  color: var(--error);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.choice {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.choice input {
+  accent-color: var(--accent);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+.field {
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.field input,
+.field select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.status {
+  padding-top: 4rem;
+  text-align: center;
+}
+
+.status > * + * {
+  margin-top: 0.75rem;
+}
+
+.status a {
+  display: inline-block;
+}
+
+.status svg {
+  width: 4rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spinner {
+  color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+.spinner circle {
+  stroke: var(--border);
+}
+
+.check {
+  color: var(--success);
+}
+
+.cross {
+  color: var(--error);
+}
+
+/* One dash as long as the line, pushed out of sight, then back in. */
+.drawn path {
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1.1;
+  animation: draw 0.5s ease-out forwards;
+}
+
+.drawn path + path {
+  animation-delay: 0.4s;
+  animation-duration: 0.3s;
+}
+
+.drawn path + path + path {
+  animation-delay: 0.6s;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Some people get dizzy from movement, and turn it off on their device. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+
+  .drawn path {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+}
+
+/* Manager */
+
+.wide-page {
+  max-width: 78rem;
+}
+
+h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.125rem;
+}
+
+.bar,
+.bar nav,
+.day,
+.add,
+.filter,
+.pager {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.bar {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.bar .icon {
+  display: flex;
+  width: auto;
+  margin: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  color: var(--accent);
+  background: none;
+}
+
+.icon svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.side-bar {
+  display: flex;
+  gap: 0.5rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.side-bar a {
+  display: flex;
+  flex: 1;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.625rem 0.75rem;
+  border-radius: 0.5rem;
+  color: var(--hint);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.side-bar [aria-current] {
+  color: #fff;
+  background: var(--button);
+}
+
+/* Three tabs: the icon goes above its label. */
+@media (max-width: 36rem) {
+  .side-bar {
+    padding: 0.5rem;
+  }
+
+  .side-bar a {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* Room for a real side bar. */
+@media (min-width: 48rem) {
+  .shell {
+    display: grid;
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+
+  .shell main {
+    width: 100%;
+  }
+
+  .side-bar {
+    position: sticky;
+    top: 0;
+    flex-direction: column;
+    height: 100vh;
+    padding: 7rem 1rem 1.5rem;
+    border-right: 1px solid var(--border);
+    border-bottom: 0;
+  }
+
+  .side-bar a {
+    flex: none;
+  }
+}
+
+.loading {
+  margin-top: 1.5rem;
+}
+
+.sub-tabs {
+  display: flex;
+  gap: 1.5rem;
+  margin-top: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sub-tabs a {
+  margin-bottom: -1px;
+  padding: 0.625rem 0;
+  border-bottom: 2px solid transparent;
+  color: var(--hint);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sub-tabs [aria-current] {
+  border-color: var(--series);
+  color: var(--text);
+}
+
+.day {
+  margin-top: 1.5rem;
+}
+
+.day h2 {
+  margin: 0;
+}
+
+.day input,
+.add input {
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.add,
+.pager {
+  margin-top: 1rem;
+}
+
+.add input {
+  flex: 1;
+}
+
+button.small,
+button.link,
+button.sort {
+  width: auto;
+  margin: 0;
+  color: var(--accent);
+  background: none;
+}
+
+button.small {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+button.link {
+  padding: 0;
+  border-radius: 0;
+  font-weight: inherit;
+  text-decoration: underline;
+}
+
+button.sort {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem 0;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* Room for the arrow, so that columns don't move. */
+button.sort span {
+  width: 0.75rem;
+}
+
+/* Arrow on the left, so that the label stays above the numbers. */
+.amount button.sort {
+  flex-direction: row-reverse;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.filter {
+  color: var(--hint);
+  font-size: 0.875rem;
+}
+
+.filter select {
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  font-size: 1rem;
+}
+
+.pager .hint {
+  flex: 1;
+  margin: 0;
+}
+
+button.small:disabled {
+  cursor: default;
+}
+
+.card {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--card);
+}
+
+.card > .hint {
+  margin-top: 0.75rem;
+}
+
+.figures {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.figure {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.figure svg {
+  flex: none;
+  width: 2.75rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--button);
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.figure .hint,
+.figure strong {
+  display: block;
+  margin: 0;
+}
+
+.figure strong {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.periods [aria-pressed="true"] {
+  border-color: var(--button);
+  color: #fff;
+  background: var(--button);
+}
+
+.chart {
+  position: relative;
+  margin-top: 1rem;
+}
+
+/* While the window shrinks, the drawing is one step late. */
+.chart svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+}
+
+.chart text {
+  fill: var(--hint);
+  font-size: 0.75rem;
+}
+
+.grid {
+  stroke: var(--border);
+}
+
+.crosshair {
+  stroke: var(--hint);
+}
+
+.line {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.area {
+  fill: var(--series);
+  opacity: 0.1;
+}
+
+.dot {
+  fill: var(--series);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.tooltip {
+  position: absolute;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: var(--hint);
+  background: var(--page);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, calc(-100% - 0.75rem));
+}
+
+.tooltip strong {
+  color: var(--text);
+}
+
+details {
+  margin-top: 0.75rem;
+}
+
+summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.warning {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  color: #ffdb94;
+  background: #3a2b0c;
+}
+
+.warning a,
+.warning button.link {
+  color: inherit;
+}
+
+.warning ul {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.columns,
+.column {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  min-width: 0;
+}
+
+.columns {
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 72rem) {
+  .figures {
+    grid-template-columns: auto 1fr 1fr 1fr;
+  }
+
+  .figures h2 {
+    align-self: center;
+    margin: 0 1rem 0 0;
+  }
+
+  .columns {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .wide-list {
+    grid-template-columns: 5fr 3fr;
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th,
+td {
+  padding: 0.625rem 0.25rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+th {
+  color: var(--hint);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.planning {
+  margin-top: 1.5rem;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.planning table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.planning td,
+.planning th {
+  padding: 0;
+  text-align: center;
+}
+
+.planning thead th {
+  padding: 0.5rem 0.25rem;
+  white-space: nowrap;
+}
+
+.planning abbr {
+  text-decoration: none;
+}
+
+/* The name stays in view when the days scroll. */
+.planning .who {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 7rem;
+  padding: 0.5rem 1rem;
+  background: var(--card);
+  text-align: left;
+}
+
+.planning tbody th {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.planning .group {
+  padding-top: 1rem;
+  color: var(--hint);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.planning .starts-day {
+  border-left: 1px solid var(--border);
+}
+
+.planning .today {
+  background: #23183a;
+}
+
+/* The whole cell is clickable. */
+.planning label {
+  display: grid;
+  place-items: center;
+  min-width: 2.5rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+
+.planning input,
+.box input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.box {
+  text-align: center;
+}
+
+.box input {
+  display: block;
+  margin: 0 auto;
+}
+
+.planning .hint {
+  margin: 0;
+}
+
+.month h2::first-letter {
+  text-transform: uppercase;
+}
+
+.people {
+  list-style: none;
+  color: var(--hint);
+  font-size: 0.875rem;
+}
+
+.people .paid {
+  color: var(--success);
+}
+
+.members button.small {
+  padding: 0.25rem 0.5rem;
+}
+
+.archived {
+  color: var(--hint);
+}
+
+.teams ul {
+  list-style: none;
+}
+
+.teams li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.teams li .hint {
+  margin: 0;
+}
+
+/* Side by side, or one above the other on a phone. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  column-gap: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.actions [type="submit"] {
+  flex: 1;
+  margin: 0;
+  padding: 0.625rem;
+}
+
+.badge {
+  padding: 0.125rem 0.5rem;
+  border-radius: 1rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* The smallest phones: "IBAN manquant" on two lines. */
+@media (max-width: 22rem) {
+  .badge {
+    display: inline-block;
+    white-space: normal;
+  }
+}
+
+.badge.confirmed,
+.badge.paid {
+  color: var(--success);
+  background: #12382c;
+}
+
+.badge.due {
+  color: var(--hint);
+  background: var(--border);
+}
+
+.badge.pending,
+.badge.partly {
+  color: #ffdb94;
+  background: #3a2b0c;
+}
+
+.badge.refused,
+.badge.late {
+  color: #ffb3ab;
+  background: #46191a;
+}
+
+input:not([type="checkbox"]),
+select {
+  color: var(--text);
+  background: var(--page);
+}
+
+/* The reset at the top removes the margin that centers it. */
+dialog {
+  width: min(28rem, 100%);
+  margin: auto;
+  color: var(--text);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.timeline {
+  margin-top: 0.75rem;
+  list-style: none;
+}
+
+.timeline li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.timeline time {
+  color: var(--hint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A duplicate or a late result: it changed nothing. */
+.timeline .ignored {
+  color: var(--hint);
+  font-style: italic;
+}
+
+/* Read by screen readers only. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 30rem) {
+  .hidden-on-phone {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
