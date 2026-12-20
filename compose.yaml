@@ -1,0 +1,88 @@
+# Values after ":-" are for the demo only. Override them in a .env file.
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: pourboire
+      POSTGRES_USER: pourboire
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pourboire}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "pourboire"]
+      interval: 5s
+      start_period: 30s
+      start_interval: 1s
+
+  api:
+    build: ./api
+    image: pourboire-api
+    environment: &api-environment
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_PASSWORD: ${DB_PASSWORD:-pourboire}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-demo-only-secret-key}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-pourboire}
+      # "EVENING_START=" means no shifts: the whole day is shared at once.
+      EVENING_START: ${EVENING_START-17:00}
+      PSP_URL: http://psp:8001
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-demo-only-webhook-secret}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-demo-only-encryption-key}
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      start_period: 30s
+      start_interval: 1s
+
+  # Asks the provider for the results whose webhook never came. Runs api's image.
+  reconciler:
+    image: pourboire-api
+    pull_policy: never
+    init: true
+    restart: on-failure
+    command: ["sh", "-c", "while true; do python manage.py reconcile; sleep 30; done"]
+    environment: *api-environment
+    # api runs the migrations first.
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Stands in for a real payment provider. The app only knows its HTTP API.
+  psp:
+    build: ./psp
+    init: true
+    restart: on-failure
+    environment:
+      WEBHOOK_URL: http://api:8000/api/webhooks/payments
+      PAYOUT_WEBHOOK_URL: http://api:8000/api/webhooks/payouts
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-demo-only-webhook-secret}
+      PSP_DB: /data/payments.sqlite3
+      PSP_PAYOUT_DB: /data/payouts.sqlite3
+      # Like a real provider: some webhooks lost, some sent twice. 0 turns it off.
+      PSP_FAILURE_RATE: ${PSP_FAILURE_RATE:-0.05}
+      PSP_DUPLICATE_RATE: ${PSP_DUPLICATE_RATE:-0.1}
+    # Only tokenization is public: the browser sends the card here, never to
+    # our API. The merchant API on 8001 stays inside the Compose network.
+    ports:
+      - "8011:8011"
+    volumes:
+      - psp-data:/data
+
+  web:
+    build:
+      context: ./web
+      args:
+        API_URL: http://api:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
+  psp-data:
