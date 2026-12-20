@@ -4,6 +4,9 @@ from rest_framework.permissions import IsAuthenticated
 
 PUBLIC = {
     "api/health",
+    "api/tips",
+    "api/tips/<uuid:tip_id>",
+    "api/webhooks/payments",
 }
 
 
