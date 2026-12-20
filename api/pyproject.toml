@@ -1,0 +1,22 @@
+[project]
+name = "pourboire-api"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "cryptography>=51.0.1",
+    "django==6.1.4",
+    "djangorestframework>=3.18.3",
+    "gunicorn>=27.0.1",
+    "psycopg[binary]>=3.3.10",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.17.7",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
