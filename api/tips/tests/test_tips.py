@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from tips.day import Shift
 from tips.models import Tip, TipStatus
-from tips.provider import ProviderError
+from tips.provider import NoAnswer, ProviderError
 
 JSON = "application/json"
 KEY_HEADER = "Idempotency-Key"
@@ -140,6 +140,16 @@ class NewTipTest(TestCase):
         self.request_payment.side_effect = None
         self.assertEqual(self.post().status_code, 202)
         self.assertEqual(Tip.objects.count(), 1)
+
+    def test_no_answer_stays_pending(self):
+        # The provider may have charged: an error would invite a second tip.
+        self.request_payment.side_effect = NoAnswer
+
+        response = self.post()
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(response.json()["status"], TipStatus.PENDING)
+        self.assertEqual(Tip.objects.get().status, TipStatus.PENDING)
 
     def test_logged_in_manager_can_tip(self):
         browser = Client(enforce_csrf_checks=True)

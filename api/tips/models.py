@@ -98,7 +98,8 @@ class ReceivedEvent(models.Model):
 
 class EventKind(models.TextChoices):
     REQUESTED = "REQUESTED"  # Payment asked of the provider. A retry adds one.
-    UNREACHABLE = "UNREACHABLE"  # The provider did not answer that call.
+    UNREACHABLE = "UNREACHABLE"  # The provider never got that call, or refused it.
+    UNANSWERED = "UNANSWERED"  # Sent, no answer: maybe charged, left pending.
     WEBHOOK = "WEBHOOK"  # The webhook settled the tip.
     DUPLICATE = "DUPLICATE"  # The same result again, ignored.
     CONFLICT = "CONFLICT"  # Another result once settled, ignored.

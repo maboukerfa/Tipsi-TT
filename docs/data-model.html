@@ -426,7 +426,7 @@ first = day.toordinal() % count   # position in the sorted member ids</pre>
       fields: [
         ["id", "bigint", "PK", ""],
         ["tip_id", "uuid", "FK IX", "on_delete=CASCADE."],
-        ["kind", "varchar(12)", "", "REQUESTED | UNREACHABLE | WEBHOOK | DUPLICATE | CONFLICT | RECONCILED | UNKNOWN"],
+        ["kind", "varchar(12)", "", "REQUESTED | UNREACHABLE | UNANSWERED | WEBHOOK | DUPLICATE | CONFLICT | RECONCILED | UNKNOWN"],
         ["outcome", "varchar(10)", "", "CONFIRMED | REFUSED. Blank when the event carries none."],
         ["at", "timestamptz", "IX", ""],
       ],

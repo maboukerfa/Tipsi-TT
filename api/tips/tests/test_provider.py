@@ -6,7 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from uuid import uuid4
 
-from tips.provider import ProviderError, ProviderStatus, Report, SimulatedProvider
+from tips.provider import NoAnswer, ProviderError, ProviderStatus, Report, SimulatedProvider
 
 TOKEN = "tok_test"
 
@@ -18,6 +18,7 @@ class FakeProvider(HTTPServer):
         super().__init__(("127.0.0.1", 0), FakeProviderHandler)
         self.status = 202
         self.delay = 0
+        self.hang_up = False
         self.answer = b"{}"
         self.received = []
         Thread(target=self.serve_forever, daemon=True).start()
@@ -32,6 +33,11 @@ class FakeProviderHandler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.server.received.append((self.path, json.loads(body)))
         time.sleep(self.server.delay)
+
+        # Returning without a response closes the connection.
+        if self.server.hang_up:
+            return
+
         self.send_response(self.server.status)
         self.end_headers()
 
@@ -74,23 +80,40 @@ class SimulatedProviderTest(TestCase):
             body, {"reference": str(self.reference), "amount_cents": 1250, "iban": "FR76"}
         )
 
-    def test_error_answers(self):
-        for status in [400, 500]:
-            self.server.status = status
-            with self.subTest(status), self.assertRaises(ProviderError):
-                self.request_payment()
+    def assertNotCharged(self):
+        """ProviderError, not NoAnswer: the provider has nothing to charge."""
+        with self.assertRaises(ProviderError) as caught:
+            self.request_payment()
+
+        self.assertNotIsInstance(caught.exception, NoAnswer)
+
+    def test_refused_request(self):
+        self.server.status = 400
+        self.assertNotCharged()
+
+    def test_server_error(self):
+        # It may have charged before failing.
+        self.server.status = 500
+        with self.assertRaises(NoAnswer):
+            self.request_payment()
 
     def test_too_slow(self):
+        # It got the request and may charge after we stop waiting.
         self.server.delay = 0.5
-        with patch("tips.provider.TIMEOUT_SECONDS", 0.1), self.assertRaises(ProviderError):
+        with patch("tips.provider.TIMEOUT_SECONDS", 0.1), self.assertRaises(NoAnswer):
+            self.request_payment()
+
+    def test_hangs_up(self):
+        # It read the request, then closed without answering.
+        self.server.hang_up = True
+        with self.assertRaises(NoAnswer):
             self.request_payment()
 
     def test_unreachable(self):
         self.server.shutdown()
         self.server.server_close()
 
-        with self.assertRaises(ProviderError):
-            self.request_payment()
+        self.assertNotCharged()
 
 
 class StatusTest(TestCase):

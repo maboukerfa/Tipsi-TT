@@ -361,7 +361,7 @@ const P = {
   callFail: (t) => ({
     t, from: "api", to: "psp", label: "POST /payments", fail: true,
     detail: "ConnectionRefusedError\n→ ProviderError\nINSERT tip_event UNREACHABLE",
-    why: "urlopen raises on a refused connection, a timeout or any non-2xx. The adapter turns it into ProviderError: asking again is safe. The history notes the failed call.",
+    why: "A refused connection or a 4xx: the provider has nothing, so ProviderError and 502. A timeout, a 5xx or a hang-up after sending may follow the charge: NoAnswer, 202, tip left pending for the webhook or the reconciler, UNANSWERED in the history.",
     code: ["api/tips/provider.py · SimulatedProvider._post", "api/tips/services.py · request_tip"],
     set: [ev(t, "UNREACHABLE")],
   }),

@@ -7,7 +7,7 @@ from enum import StrEnum
 from http import HTTPStatus
 from http.client import HTTPException
 from typing import Protocol
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from uuid import UUID
 
@@ -22,6 +22,10 @@ WEBHOOK_DEADLINE = timedelta(minutes=1)
 
 class ProviderError(Exception):
     """The provider did not accept the request. Asking again is safe."""
+
+
+class NoAnswer(ProviderError):
+    """Sent, but no answer came back: the provider may have it. Ask it later."""
 
 
 class ProviderStatus(StrEnum):
@@ -92,12 +96,21 @@ class SimulatedProvider:
         body = json.dumps(data).encode()
         request = Request(f"{self._url}{path}", body, {"Content-Type": "application/json"})
 
-        # urlopen raises on anything but 2xx.
+        # urlopen raises on anything but 2xx. It wraps in URLError only what
+        # fails before the request is sent: then the provider has nothing.
+        # Anything after, a timeout or a 5xx, may come after the charge.
+        # HTTPError is a URLError, and both are OSErrors: order matters.
         try:
             with urlopen(request, timeout=TIMEOUT_SECONDS):
                 return
-        except (OSError, HTTPException) as error:
+        except HTTPError as error:
+            if error.code < HTTPStatus.INTERNAL_SERVER_ERROR:
+                raise ProviderError(str(error)) from error
+            raise NoAnswer(str(error)) from error
+        except URLError as error:
             raise ProviderError(str(error)) from error
+        except (OSError, HTTPException) as error:
+            raise NoAnswer(str(error)) from error
 
 
 def _read_report(body):

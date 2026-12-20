@@ -10,6 +10,7 @@ import { STATUS_LABELS } from "./status-labels";
 const KIND_LABELS: Record<EventKind, string> = {
   [EventKind.Requested]: "Paiement demandé au prestataire",
   [EventKind.Unreachable]: "Prestataire injoignable",
+  [EventKind.Unanswered]: "Sans réponse du prestataire : en attente",
   [EventKind.Webhook]: "Résultat reçu",
   [EventKind.Duplicate]: "Doublon ignoré",
   [EventKind.Conflict]: "Résultat contradictoire ignoré",

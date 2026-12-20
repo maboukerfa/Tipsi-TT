@@ -9,6 +9,7 @@ from tips.day import business_day, shift_at
 from tips.models import EventKind, ReceivedEvent, Tip, TipEvent, TipStatus
 from tips.provider import (
     WEBHOOK_DEADLINE,
+    NoAnswer,
     ProviderError,
     ProviderStatus,
     payment_provider,
@@ -60,6 +61,9 @@ def request_tip(key, amount_cents, token):
     # After the commit: the call never holds the tip's row lock.
     try:
         payment_provider().request_payment(tip.id, tip.amount_cents, token)
+    except NoAnswer:
+        # Maybe charged: pending, until the webhook or the reconciler says.
+        _record(tip.id, EventKind.UNANSWERED)
     except ProviderError:
         _record(tip.id, EventKind.UNREACHABLE)
         raise
@@ -175,7 +179,7 @@ def _refuse_unknown(tip_id, cutoff):
 
 def _record(tip_id, kind, outcome=""):
     # Call it in the transaction of the change it records: both commit, or
-    # neither. UNREACHABLE changes nothing, so it stands alone.
+    # neither. UNREACHABLE and UNANSWERED change nothing, so they stand alone.
     TipEvent.objects.create(tip_id=tip_id, kind=kind, outcome=outcome)
 
 

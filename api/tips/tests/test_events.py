@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from tips.day import Shift
 from tips.models import EventKind, Tip, TipEvent, TipStatus
-from tips.provider import WEBHOOK_DEADLINE, ProviderError, ProviderStatus, Report
+from tips.provider import WEBHOOK_DEADLINE, NoAnswer, ProviderError, ProviderStatus, Report
 from tips.services import request_tip, settle_missed_tips, settle_tip
 
 LONG_AGO = WEBHOOK_DEADLINE * 2
@@ -57,6 +57,13 @@ class RecordTest(TestCase):
 
         tip = Tip.objects.get(idempotency_key=key)
         self.assertEqual(history(tip), [(EventKind.REQUESTED, ""), (EventKind.UNREACHABLE, "")])
+
+    def test_no_answer(self):
+        self.provider.request_payment.side_effect = NoAnswer
+
+        tip = request_tip(uuid4(), 1250, TOKEN)
+
+        self.assertEqual(history(tip), [(EventKind.REQUESTED, ""), (EventKind.UNANSWERED, "")])
 
     def test_webhook_then_duplicate_then_conflict(self):
         tip = add_tip()

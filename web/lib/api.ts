@@ -50,8 +50,11 @@ export enum EventKind {
   /** Payment asked of the provider, once per call: a customer's retry adds one. */
   Requested = "REQUESTED",
 
-  /** The provider did not answer that call: the customer saw an error. */
+  /** The provider never got that call, or refused it: the customer saw an error. */
   Unreachable = "UNREACHABLE",
+
+  /** Sent, but no answer came back: maybe charged, left pending. */
+  Unanswered = "UNANSWERED",
 
   /** The provider's webhook settled the tip. */
   Webhook = "WEBHOOK",
