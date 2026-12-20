@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pourboire money flow</title>
+<style>
+:root{
+  /* Light only, whatever the system theme: dark reads badly on a shared screen. */
+  color-scheme:light;
+
+  /* Neutral greys: blue and teal arrows must not sit on a blue or teal lane. */
+  --bg:light-dark(#f3f4f6,#141414);
+  --panel:light-dark(#ffffff,#1e1e1e);
+  --ink:light-dark(#111111,#f2f2f2);
+  --dim:light-dark(#555555,#b0b0b0);
+  --line:light-dark(#d0d0d0,#3c3c3c);
+  --seq:light-dark(#fafafa,#181818);
+  --row:light-dark(#f4f4f4,#2d2d2d);
+  --hit:light-dark(#fff0a0,#5e5520);
+  --band:light-dark(#fff7cf,#2a2a1c);
+  --api:#3b4fd8;
+  --psp:light-dark(#178a8f,#4fc1c6);
+  --ok:light-dark(#1d7f45,#5ed08f);
+  --bad:light-dark(#c8321f,#ff7a66);
+  --wait:light-dark(#9a6a00,#f0c04a);
+  --reg-client:light-dark(#efefef,#1c1c1c);
+  --reg-app:light-dark(#ebebeb,#202020);
+  --reg-psp:light-dark(#e7e7e7,#242424);
+  --reg-out:light-dark(#fbe6e2,#3a1a24);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+code,pre,kbd{font-family:var(--mono)}
+
+/* Header: flow tabs and scenario chips */
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0;font-weight:750;letter-spacing:-.01em}
+.tabs{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tabs button{border:0;background:transparent;padding:6px 14px;font-weight:600;color:var(--dim)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.xlink{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.xlink:hover{border-color:var(--api)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:3px 11px;font-size:13.5px;color:var(--dim)}
+.chips button:hover{color:var(--ink);border-color:var(--dim)}
+.chips button[aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--panel);font-weight:650;box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* Main: sequence on the left, panels on the right */
+main{display:grid;grid-template-columns:minmax(0,1fr) 410px;min-height:0}
+#seq{display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0;background:var(--seq);border-right:1px solid var(--line)}
+#lanes{position:relative;height:72px;background:var(--panel);border-bottom:1px solid var(--line);overflow:hidden}
+#lanes .grp{position:absolute;top:6px;height:20px;border-radius:5px;font-size:11.5px;font-weight:650;letter-spacing:.02em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;color:var(--dim);white-space:nowrap;overflow:hidden}
+#lanes .lane{position:absolute;top:30px;transform:translateX(-50%);text-align:center;line-height:1.2;white-space:nowrap}
+#lanes .lane b{display:block;font-size:14px}
+#lanes .lane span{font-size:11.5px;color:var(--dim)}
+#scroll{overflow:auto;position:relative}
+#svg{display:block}
+.g-client{background:var(--reg-client)} .g-app{background:var(--reg-app)} .g-psp{background:var(--reg-psp)} .g-out{background:var(--reg-out)}
+
+/* Sequence diagram */
+.region.client{fill:var(--reg-client)} .region.app{fill:var(--reg-app)} .region.psp{fill:var(--reg-psp)} .region.out{fill:var(--reg-out)}
+.lifeline{stroke:var(--line);stroke-width:1.2;stroke-dasharray:3 4}
+.row{cursor:pointer;transition:opacity .25s}
+.row.future{opacity:.15}
+.row.past{opacity:.82}
+.row .hitbox{fill:transparent}
+.row:hover .hitbox{fill:var(--row)}
+.row .band{fill:var(--band);opacity:0}
+.row.cur .band{opacity:1}
+.arrow{fill:none;stroke:var(--ink);stroke-width:1.6}
+.row.res .arrow{stroke-dasharray:6 4}
+.row.psp .arrow{stroke:var(--psp)}
+.row.bad .arrow,.row.fail .arrow{stroke:var(--bad)}
+.row.ok .arrow{stroke:var(--ok)}
+.row.cur .arrow{stroke-width:2.4}
+.label{font:12px var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--seq);stroke-width:4px;stroke-linejoin:round}
+.row.cur .label{font-weight:700;stroke:var(--band)}
+.row.bad .label,.row.fail .label{fill:var(--bad)}
+.row.ok .label{fill:var(--ok)}
+.tag{fill:var(--wait);font-weight:700}
+.cross{stroke:var(--bad);stroke-width:2.4;stroke-linecap:round}
+.time{font:11px var(--mono);fill:var(--dim)}
+.row.cur .time{fill:var(--ink);font-weight:700}
+.tx rect{fill:var(--api);opacity:.55}
+.tx.rollback rect{fill:var(--bad)}
+.tx text{font:10.5px var(--mono);fill:var(--dim);letter-spacing:.04em}
+.mk-ink{fill:var(--ink)} .mk-psp{fill:var(--psp)} .mk-bad{fill:var(--bad)} .mk-ok{fill:var(--ok)}
+#dot{fill:var(--wait);stroke:var(--panel);stroke-width:2;opacity:0;transition:opacity .2s}
+#dot.on{opacity:1}
+
+/* Side panels */
+#side{overflow:auto;background:var(--panel);padding:14px 16px 24px;display:flex;flex-direction:column;gap:18px}
+#side h2.box{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 8px;font-weight:700}
+.kicker{margin:0;color:var(--dim);font-size:12.5px;font-family:var(--mono)}
+#now h2{font-size:17px;margin:4px 0 8px;font-family:var(--mono);font-weight:700;line-height:1.35;overflow-wrap:anywhere}
+#now h2 .tag{color:var(--wait)}
+#now .route{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--dim);margin-top:6px}
+#now .route span{padding:1px 8px;border-radius:999px;color:var(--ink);font-weight:600}
+#now pre{margin:0 0 10px;padding:9px 11px;background:var(--seq);border:1px solid var(--line);border-radius:8px;font-size:12.3px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+#now .why{margin:0 0 10px}
+#now ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+#now li{font-size:12.5px}
+#now li code{background:var(--seq);border:1px solid var(--line);border-radius:5px;padding:0 5px}
+#now li .fn{border:0;background:transparent;color:var(--api);font-weight:650}
+.hint{color:var(--dim);font-size:13.5px}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;background:var(--seq)}
+
+/* Screen mock */
+.screen{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg)}
+.screen .url{font:11.5px var(--mono);color:var(--dim);padding:5px 10px;border-bottom:1px solid var(--line);background:var(--panel);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.screen .body{padding:12px 14px}
+.screen h3{margin:0 0 2px;font-size:16px}
+.screen.wait h3{color:var(--wait)} .screen.ok h3{color:var(--ok)} .screen.bad h3{color:var(--bad)}
+.screen p{margin:2px 0;font-size:13.5px}
+.screen .sub{color:var(--dim);font-size:12.5px;margin-bottom:6px}
+.screen .err{color:var(--bad);font-size:13px;margin:6px 0}
+.screen .note{color:var(--dim);font-size:12px;font-style:italic;margin-top:6px}
+.screen .btn{display:inline-block;margin-top:8px;padding:4px 12px;border-radius:7px;background:var(--ink);color:var(--panel);font-size:13px;font-weight:650}
+.screen table{width:100%;border-collapse:collapse;font-size:13px}
+.screen td{padding:3px 0;border-bottom:1px solid var(--line)}
+.screen td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+
+/* Table state */
+.tbl{border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-bottom:10px}
+.tbl h3{margin:0;padding:5px 10px;font-size:12.5px;display:flex;gap:8px;align-items:center;background:var(--seq);border-bottom:1px solid var(--line)}
+.tbl h3 .where{font-weight:500;color:var(--dim);font-family:var(--mono);font-size:11.5px}
+.tbl h3 .sys{width:8px;height:8px;border-radius:50%;flex:none}
+.tbl h3 .sys.app{background:var(--api)} .tbl h3 .sys.psp{background:var(--psp)}
+.tbl h3 .txflag{margin-left:auto;font-size:11px;color:var(--api);font-weight:650}
+.tbl .wrap{overflow-x:auto}
+.tbl table{border-collapse:collapse;width:100%;font:11.8px var(--mono)}
+.tbl th{text-align:left;font-weight:500;color:var(--dim);padding:3px 8px;width:1%;white-space:nowrap;border-right:1px solid var(--line)}
+.tbl td{padding:3px 8px;white-space:nowrap;transition:background .3s}
+.tbl tr+tr td,.tbl tr+tr th{border-top:1px solid var(--line)}
+.tbl td.tx{font-style:italic;background:color-mix(in srgb,var(--api) 14%,transparent)}
+.tbl td.touch{background:color-mix(in srgb,var(--psp) 18%,transparent)}
+.tbl td.hit{background:var(--hit)}
+.tbl .empty{padding:6px 10px;font-size:12.5px;color:var(--dim);font-style:italic}
+.badge{display:inline-block;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;border:1px solid currentColor}
+.badge.PENDING{color:var(--wait)} .badge.CONFIRMED{color:var(--ok)} .badge.REFUSED{color:var(--bad)} .badge.DUE{color:var(--dim)} .badge.NOIBAN{color:var(--bad)}
+
+/* Footer: player */
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:9px 16px;background:var(--panel);border-top:1px solid var(--line)}
+.ctl{display:flex;gap:4px}
+.ctl button{border:1px solid var(--line);background:var(--bg);border-radius:8px;width:36px;height:34px;display:grid;place-items:center}
+.ctl button svg{width:16px;height:16px;fill:currentColor}
+.ctl button.primary{width:auto;padding:0 14px;background:var(--ink);color:var(--panel);border-color:var(--ink);display:flex;gap:6px;align-items:center;font-weight:650}
+#scrub{flex:1 1 220px;accent-color:var(--wait)}
+#pos,#clock{font:13px var(--mono);color:var(--dim);white-space:nowrap}
+#clock{color:var(--ink);font-weight:700;min-width:92px}
+.speed{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.speed button{border:0;background:transparent;padding:4px 10px;font-size:13px;color:var(--dim)}
+.speed button[aria-pressed=true]{background:var(--ink);color:var(--panel)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--dim);align-items:center}
+.legend svg{width:30px;height:10px;vertical-align:middle;margin-right:4px}
+
+@media (max-width:980px){
+  body{overflow:auto;height:auto}
+  main{grid-template-columns:1fr}
+  #seq{height:62vh;border-right:0}
+  #side{overflow:visible}
+  .legend{display:none}
+}
+@media (prefers-reduced-motion:reduce){ .row,.tbl td{transition:none} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Money in, money out</h1>
+  <nav class="tabs" aria-label="Flow">
+    <button type="button" data-flow="payin" aria-pressed="true">Pay-in · a tip</button>
+    <button type="button" data-flow="payout" aria-pressed="false">Payout · a month</button>
+  </nav>
+  <a class="xlink" href="data-model.html">Data model →</a>
+  <div id="scenarios" class="chips" aria-label="Scenario"></div>
+</header>
+
+<main>
+  <section id="seq" aria-label="Sequence diagram">
+    <div id="lanes"></div>
+    <div id="scroll"><svg id="svg" role="img" aria-label="Messages between the browser, the Django api, PostgreSQL and the payment simulator"></svg></div>
+  </section>
+  <aside id="side">
+    <section id="now" aria-live="polite"></section>
+    <section><h2 class="box" id="screen-title">Screen</h2><div id="screen"></div></section>
+    <section><h2 class="box">Tables</h2><div id="state"></div></section>
+  </aside>
+</main>
+
+<footer>
+  <div class="ctl">
+    <button type="button" id="b-first" title="Start (Home)" aria-label="Start"><svg viewBox="0 0 16 16"><path d="M2 2h2v12H2zM14 2v12L5 8z"/></svg></button>
+    <button type="button" id="b-prev" title="Back (←)" aria-label="Back"><svg viewBox="0 0 16 16"><path d="M12 2v12L3 8z"/></svg></button>
+    <button type="button" id="b-play" class="primary" title="Play or pause (Space)"><svg viewBox="0 0 16 16" id="i-play"><path d="M4 2v12l10-6z"/></svg><span>Play</span></button>
+    <button type="button" id="b-next" title="Next (→)" aria-label="Next"><svg viewBox="0 0 16 16"><path d="M4 2v12l9-6zM12 2h2v12h-2z"/></svg></button>
+  </div>
+  <input type="range" id="scrub" min="-1" max="0" step="1" value="-1" aria-label="Step">
+  <span id="pos"></span>
+  <span id="clock"></span>
+  <div class="speed" role="group" aria-label="Speed">
+    <button type="button" data-speed="0.5">½×</button><button type="button" data-speed="1" aria-pressed="true">1×</button><button type="button" data-speed="2">2×</button>
+  </div>
+  <div class="legend">
+    <span><svg viewBox="0 0 30 10"><path d="M0 5H30" stroke="currentColor" stroke-width="1.6"/></svg>request</span>
+    <span><svg viewBox="0 0 30 10"><path d="M0 5H30" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 4"/></svg>reply</span>
+    <span><svg viewBox="0 0 30 10"><path d="M0 5H30" style="stroke:var(--psp)" stroke-width="1.6"/></svg>from the simulator</span>
+    <span><svg viewBox="0 0 30 10"><path d="M0 5H30" style="stroke:var(--bad)" stroke-width="1.6"/></svg>error or lost</span>
+  </div>
+</footer>
+
+<script>
+"use strict";
+
+/*
+ * Scenarios are lists of steps. A step is one message between two lanes
+ * (or inside one), with what it changes in the tables and on screen.
+ * The state at step i is rebuilt by replaying steps 0..i, so going back
+ * is free and nothing can drift.
+ *
+ *   Customer ── POST /tokens {card} ──> psp :8011 ── token ──> Customer
+ *   Customer ── POST /api/tips {token} ──> api ── INSERT ──> PostgreSQL
+ *                                   │
+ *                                   └── POST /payments ──> psp ── INSERT ──> store
+ *                                                                              │
+ *   api <──────── signed webhook, 2 to 5 s later ─────────────── delivery loop ┘
+ */
+
+// ---------- Lanes and tables ----------
+
+const GROUP = {
+  client: "Browser",
+  app: "Restaurant app",
+  psp: "Payment simulator · own process, own files",
+  out: "Outside",
+};
+
+const LANE = {
+  customer: { name: "Customer", sub: "Next.js page", group: "client" },
+  manager: { name: "Manager", sub: "Next.js dashboard", group: "client" },
+  api: { name: "api", sub: "Django", group: "app" },
+  db: { name: "PostgreSQL", sub: "app data", group: "app" },
+  psp: { name: "server", sub: "HTTP :8001 · :8011", group: "psp" },
+  store: { name: "store", sub: "SQLite file", group: "psp" },
+  loop: { name: "delivery", sub: "loop, every 1 s", group: "psp" },
+  attacker: { name: "Attacker", sub: "knows the URL", group: "out" },
+};
+
+const TABLE = {
+  tip: { name: "tip", where: "PostgreSQL", sys: "app", cols: ["id", "idempotency_key", "amount_cents", "status", "day", "shift", "requested_at", "settled_at"] },
+  tip_event: { name: "tip_event", where: "PostgreSQL", sys: "app", cols: ["tip", "kind", "outcome", "at"] },
+  received_event: { name: "received_event", where: "PostgreSQL", sys: "app", cols: ["id", "received_at"] },
+  payment: { name: "payment", where: "psp · payments.sqlite3", sys: "psp", cols: ["reference", "amount_cents", "outcome", "due_at", "attempts", "delivered_at"] },
+  member: { name: "member", where: "PostgreSQL", sys: "app", cols: ["first_name", "iban"] },
+  closed_month: { name: "closed_month", where: "PostgreSQL", sys: "app", cols: ["first_day"] },
+  payout: { name: "payout", where: "PostgreSQL", sys: "app", cols: ["member", "amount_cents", "status", "reference", "iban"] },
+  payout_tips: { name: "payout_tips", where: "PostgreSQL", sys: "app", cols: ["payout", "tips"] },
+  ppay: { name: "payment", where: "psp · payouts.sqlite3", sys: "psp", cols: ["reference", "amount_cents", "outcome", "attempts", "delivered_at"] },
+};
+
+const STATUSES = new Set(["PENDING", "CONFIRMED", "REFUSED", "DUE"]);
+const STATUS_FR = { DUE: "À verser", PENDING: "En attente", CONFIRMED: "Versé", REFUSED: "Refusé", NOIBAN: "IBAN manquant" };
+
+// ---------- Helpers ----------
+
+const NONE = "—";
+const at = (t) => `t+${t.toFixed(1)} s`;
+const json = (o) => JSON.stringify(o, null, 2);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+// Integer cents to "40,00 €", without a float.
+function eur(cents) {
+  const whole = Math.floor(cents / 100).toLocaleString("fr-FR");
+  return `${whole},${String(cents % 100).padStart(2, "0")} €`;
+}
+
+// Unix seconds of the delivery. Signed with the body, refused after 5 min.
+const TS = 1797788700;
+const SIG = `X-Psp-Timestamp: ${TS}\nX-Psp-Signature: hmac_sha256(secret, "${TS}." + body)`;
+
+// ---------- Pay-in: one tip of 5,00 € ----------
+
+const TIP = "7f3a…c21";
+const KEY = "6f1c…9d0";
+const TOKEN = "tok_b84…e2";
+const TIP_CENTS = 500;
+const OUTCOME = { card_ok: "CONFIRMED", card_refused: "REFUSED" };
+
+// One event_id per result, the same at every delivery: derived from reference and outcome.
+const EVENT = { CONFIRMED: "3d9e…b41", REFUSED: "a6c2…07f" };
+
+// A tip_event row, keyed by its time: a tip has several.
+const ev = (t, kind, outcome = NONE) => ["tip_event", `${kind}@${t}`, { tip: TIP, kind, outcome, at: at(t) }];
+
+const S = {
+  form: { who: "customer", url: "/", title: "Un pourboire pour l'équipe", lines: ["5,00 € · carte de test"], button: "Payer 5,00 €" },
+  sending: { who: "customer", url: "/", title: "Un pourboire pour l'équipe", lines: ["5,00 € · carte de test"], button: "Envoi…", tone: "wait" },
+  notSent: { who: "customer", url: "/", title: "Un pourboire pour l'équipe", lines: ["5,00 € · carte de test"], error: "Le paiement n'a pas pu être lancé. Réessayez dans un instant.", button: "Payer 5,00 €" },
+  pending: { who: "customer", url: `/tips/${TIP}`, title: "Paiement en cours…", lines: ["5,00 €"], tone: "wait" },
+  thanks: { who: "customer", url: `/tips/${TIP}`, title: "Merci !", lines: ["Votre pourboire de 5,00 € est bien reçu."], tone: "ok" },
+  refused: { who: "customer", url: `/tips/${TIP}`, title: "Paiement refusé", lines: ["Rien n'a été débité."], tone: "bad" },
+};
+
+const P = {
+  click: (t) => ({
+    t, from: "customer", to: "customer", label: "keyFor(500)",
+    detail: `click « Payer 5,00 € »\nattempt = { key: "${KEY}", cents: 500 }`,
+    why: "The browser makes an idempotency key, not the tip ID. It is kept in the tab while the amount stays the same, so a second click is the same tip.",
+    code: ["web/app/page.tsx · pay", "web/lib/idempotency-key.ts · keyFor"],
+    screen: S.sending,
+  }),
+  again: (t, why) => ({
+    t, from: "customer", to: "customer", label: "same amount → same key",
+    detail: `attempt.cents === 500\n→ keep key "${KEY}"`,
+    why,
+    code: ["web/app/page.tsx · pay"],
+    screen: S.sending,
+  }),
+  tokenize: (t, card) => ({
+    t, from: "customer", to: "psp", label: "POST :8011/tokens",
+    detail: json({ card }),
+    why: "The card goes straight to the provider: it never reaches our servers. Only /tokens is on this public port, open to any origin (CORS *). A token alone charges nothing.",
+    code: ["web/app/page.tsx · pay", "web/lib/psp.ts · tokenizeCard", "psp/server.py · TokenHandler.do_POST"],
+  }),
+  token: (t) => ({
+    t, from: "psp", to: "customer", kind: "res", label: "token",
+    detail: json({ token: TOKEN }),
+    why: "All the page and our API will ever hold. Known limit: a token never expires and can be used again.",
+    code: ["psp/server.py · TokenHandler.do_POST"],
+  }),
+  post: (t) => ({
+    t, from: "customer", to: "api", label: "POST /api/tips",
+    detail: `Idempotency-Key: ${KEY}\n${json({ amount_cents: TIP_CENTS, token: TOKEN })}`,
+    why: "Next.js forwards /api to Django: one origin, no CORS. A public route. Amounts are whole cents, 100 to 50 000. No key, or not a UUID: 400.",
+    code: ["web/lib/api.ts · createTip", "api/tips/views.py · NewTipView.post", "api/tips/serializers.py · NewTipSerializer"],
+  }),
+  insert: (t) => ({
+    t, from: "api", to: "db", label: "INSERT tip · PENDING",
+    detail: `get_or_create(idempotency_key = '${KEY}')\n→ created: id '${TIP}' (uuid4),\n  500, PENDING,\n  day 2026-12-20, shift EVENING\nBEGIN\nUPDATE tip SET requested_at = now\nINSERT tip_event REQUESTED\nCOMMIT`,
+    why: "The server makes the tip ID: nobody knows it before the provider has the payment. Saved and committed before the provider is called: the webhook may come back before the call returns, and must find the tip. Day and shift are fixed now, from the clock. requested_at and its history row commit together.",
+    code: ["api/tips/services.py · request_tip", "api/tips/services.py · _mark_requested"],
+    set: [["tip", TIP, { id: TIP, idempotency_key: KEY, amount_cents: TIP_CENTS, status: "PENDING", day: "2026-12-20", shift: "EVENING", requested_at: at(t), settled_at: NONE }], ev(t, "REQUESTED")],
+  }),
+  found: (t) => ({
+    t, from: "api", to: "db", label: "get_or_create → found",
+    detail: `key '${KEY}' exists\namount 500 = 500 → same tip\nUPDATE tip SET requested_at = now\nWHERE id = … AND status = 'PENDING'\n→ 1 row: ask the provider again\nINSERT tip_event REQUESTED`,
+    why: "Same key, same amount: same tip. Same key, another amount: 409. One statement checks and notes the retry: the reconciler, which refuses only tips not sent for a minute, cannot refuse it in between. Already settled: 0 rows, returned as is, the provider is not called.",
+    code: ["api/tips/services.py · request_tip", "api/tips/models.py · TipQuerySet.mark_requested"],
+    set: [["tip", TIP, { requested_at: at(t) }], ev(t, "REQUESTED")],
+  }),
+  call: (t) => ({
+    t, from: "api", to: "psp", label: "POST :8001/payments",
+    detail: json({ reference: TIP, amount_cents: TIP_CENTS, token: TOKEN }),
+    why: "Through the PaymentProvider port: services never touch HTTP. Our tip ID is the provider's reference. Port 8001 is never published: only our API can charge a token. Timeout: 5 s.",
+    code: ["api/tips/provider.py · SimulatedProvider.request_payment"],
+  }),
+  callFail: (t) => ({
+    t, from: "api", to: "psp", label: "POST /payments", fail: true,
+    detail: "ConnectionRefusedError\n→ ProviderError\nINSERT tip_event UNREACHABLE",
+    why: "urlopen raises on a refused connection, a timeout or any non-2xx. The adapter turns it into ProviderError: asking again is safe. The history notes the failed call.",
+    code: ["api/tips/provider.py · SimulatedProvider._post", "api/tips/services.py · request_tip"],
+    set: [ev(t, "UNREACHABLE")],
+  }),
+  store: (t, card, due) => ({
+    t, from: "psp", to: "store", label: "INSERT OR IGNORE payment",
+    detail: `token   → ${card}\noutcome = ${OUTCOME[card]}\ndue_at  = now + 2 to 4 s`,
+    why: "The test card behind the token decides the outcome now. Django never knows it in advance. On disk: a restart loses nothing.",
+    code: ["psp/server.py · parse_payment", "psp/store.py · Store.add"],
+    set: [["payment", TIP, { reference: TIP, amount_cents: TIP_CENTS, outcome: OUTCOME[card], due_at: at(due), attempts: 0, delivered_at: NONE }]],
+  }),
+  ignored: (t) => ({
+    t, from: "psp", to: "store", label: "INSERT OR IGNORE → ignored",
+    detail: "reference already known\n→ row unchanged",
+    why: "The first payment for a reference stays. The card is charged once.",
+    code: ["psp/store.py · Store.add"],
+    touch: [["payment", TIP]],
+  }),
+  pspOk: (t, label = "202 Accepted") => ({
+    t, from: "psp", to: "api", kind: "res", label,
+    detail: json({ reference: TIP }),
+    why: "Accepted, not paid. The result comes later, by webhook.",
+    code: ["psp/server.py · Handler.do_POST"],
+  }),
+  apiOk: (t) => ({
+    t, from: "api", to: "customer", kind: "res", label: "202 Accepted · PENDING",
+    detail: json({ id: TIP, amount_cents: TIP_CENTS, status: "PENDING" }),
+    why: "202: the request is taken, the outcome is not known yet.",
+    code: ["api/tips/views.py · NewTipView.post"],
+  }),
+  push: (t) => ({
+    t, from: "customer", to: "customer", label: "router.push(/tips/…)",
+    detail: `→ /tips/${TIP}`,
+    why: "The server made the ID; the page learns it from the 202. By then the provider has the payment: nobody can use the ID first.",
+    code: ["web/app/page.tsx · pay"],
+    screen: S.pending,
+  }),
+  poll: (t) => ({
+    t, from: "customer", to: "api", label: `GET /api/tips/${TIP}`,
+    why: "The page asks every second until the tip is settled, every 5 s after 30 s.",
+    code: ["web/app/tips/[id]/page.tsx · poll", "api/tips/views.py · TipView.get"],
+  }),
+  reply: (t, status) => ({
+    t, from: "api", to: "customer", kind: "res", label: `200 · ${status}`,
+    tone: status === "CONFIRMED" ? "ok" : status === "REFUSED" ? "bad" : undefined,
+    detail: json({ id: TIP, amount_cents: TIP_CENTS, status }),
+    why: status === "PENDING" ? "Still pending: ask again in a second." : "Settled: the page stops asking.",
+    code: ["web/app/tips/[id]/page.tsx · Status"],
+    screen: status === "CONFIRMED" ? S.thanks : status === "REFUSED" ? S.refused : S.pending,
+  }),
+  due: (t) => ({
+    t, from: "loop", to: "store", label: "SELECT due payments",
+    detail: "WHERE delivered_at IS NULL\n  AND due_at <= now AND attempts < 5",
+    why: "The delivery loop wakes every second and takes what is due. It runs in the main thread: if it crashes, the process stops and Docker restarts it.",
+    code: ["psp/delivery.py · Delivery.deliver_due", "psp/store.py · Store.due"],
+    touch: [["payment", TIP]],
+  }),
+  hook: (t, outcome, amount = TIP_CENTS) => ({
+    t, from: "loop", to: "api", label: "POST /api/webhooks/payments",
+    detail: `${SIG}\n${json({ event_id: EVENT[outcome], reference: TIP, amount_cents: amount, outcome })}`,
+    why: "The provider signs the time and the exact bytes it sends, with a secret shared with the app. On this public route, the signature replaces the login. event_id is the same at every delivery of this result.",
+    code: ["psp/delivery.py · Delivery._send", "psp/delivery.py · event_id"],
+  }),
+  hookFail: (t) => ({
+    t, from: "loop", to: "api", label: "POST /api/webhooks/payments", fail: true,
+    detail: "ConnectionRefusedError",
+    why: "Django does not answer. The loop counts it as a failed attempt.",
+    code: ["psp/delivery.py · Delivery._send"],
+  }),
+  sig: (t) => ({
+    t, from: "api", to: "api", label: "is_signed(raw body, timestamp) ✓",
+    detail: `|now − ${TS}| ≤ 5 min ✓\nhmac.compare_digest(expected, header) ✓`,
+    why: "Checked on the raw bytes, before parsing: that is what was signed. The time is signed too: a captured webhook sent again more than 5 min later is refused. compare_digest takes the same time wherever the first difference is, so it leaks nothing.",
+    code: ["api/tips/views.py · PaymentWebhookView.post", "api/tips/signature.py · is_signed"],
+  }),
+  settle: (t, outcome) => ({
+    t, from: "api", to: "db", label: `settle tip → ${outcome}`,
+    detail: `amount 500 = 500 ✓\nBEGIN\nINSERT received_event '${EVENT[outcome]}' → new\nUPDATE tip SET status = '${outcome}', settled_at = now\nWHERE id = '${TIP}' AND status = 'PENDING'\n→ 1 row\nINSERT tip_event WEBHOOK ${outcome}\nCOMMIT`,
+    why: "One transaction: the event ID, the status and the history commit together. If it fails, none is kept, and the provider's retry gets through. The UPDATE checks and writes in one statement: two webhooks at once cannot both win.",
+    code: ["api/tips/services.py · settle_tip", "api/tips/models.py · ReceivedEventQuerySet.first_time", "api/tips/models.py · TipQuerySet.settle"],
+    set: [["tip", TIP, { status: outcome, settled_at: at(t) }], ["received_event", EVENT[outcome], { id: EVENT[outcome], received_at: at(t) }], ev(t, "WEBHOOK", outcome)],
+  }),
+  ack: (t) => ({
+    t, from: "api", to: "loop", kind: "res", label: "200 Received", tone: "ok",
+    detail: json({ detail: "Received." }),
+    why: "Any 2xx means delivered. Anything else: try again later.",
+    code: ["api/tips/views.py · PaymentWebhookView.post"],
+  }),
+  delivered: (t) => ({
+    t, from: "loop", to: "store", label: "UPDATE payment SET delivered_at",
+    why: "Delivered: never sent again.",
+    code: ["psp/store.py · Store.mark_delivered"],
+    set: [["payment", TIP, { delivered_at: at(t) }]],
+  }),
+  postpone: (t, attempts) => {
+    const wait = 2 * 2 ** (attempts - 1);
+    return {
+      t, from: "loop", to: "store", label: `postpone · attempts ${attempts}`,
+      detail: `attempts = ${attempts}\ndue_at = now + 2 s × 2^${attempts - 1} = now + ${wait} s`,
+      why: "Anything but 2xx is retried: 5 attempts, 2, 4, 8 then 16 s apart, about 30 s in all.",
+      code: ["psp/delivery.py · Delivery.deliver_due", "psp/store.py · Store.postpone"],
+      set: [["payment", TIP, { attempts, due_at: at(t + wait) }]],
+    };
+  },
+};
+
+// The usual start: click, tokenize the card, save, ask the provider, show the waiting page.
+function payinHead(card, due) {
+  return [
+    P.click(0), P.tokenize(0, card), P.token(0.01), P.post(0.02), P.insert(0.03), P.call(0.04), P.store(0.05, card, due),
+    P.pspOk(0.06), P.apiOk(0.07), P.push(0.08), P.poll(0.1), P.reply(0.1, "PENDING"),
+  ];
+}
+
+// The usual end: the loop finds the payment due and the webhook settles the tip.
+function payinTail(t, outcome) {
+  return [P.due(t), P.hook(t, outcome), P.sig(t + 0.01), P.settle(t + 0.02, outcome), P.ack(t + 0.03), P.delivered(t + 0.04)];
+}
+
+const PAYIN_LANES = ["customer", "api", "db", "psp", "store", "loop"];
+const PAYIN_TABLES = ["tip", "tip_event", "received_event", "payment"];
+
+const PAYIN = [
+  {
+    id: "accepted", title: "Card accepted",
+    intro: "A customer tips 5,00 € with the accepting test card. The provider takes the request at once, then settles it 2 to 5 s later by signed webhook.",
+    steps: [...payinHead("card_ok", 2.6), ...payinTail(3.1, "CONFIRMED"), P.poll(3.6), P.reply(3.6, "CONFIRMED")],
+  },
+  {
+    id: "refused", title: "Card refused",
+    intro: "Same path with the refusing test card. The webhook brings REFUSED; nothing is charged.",
+    steps: [...payinHead("card_refused", 2.6), ...payinTail(3.1, "REFUSED"), P.poll(3.6), P.reply(3.6, "REFUSED")],
+  },
+  {
+    id: "lost", title: "Reply lost, clicked again",
+    intro: "The 202 never reaches the phone. The customer clicks again: same key, so same tip, charged once.",
+    steps: [
+      P.click(0), P.tokenize(0, "card_ok"), P.token(0.01), P.post(0.02), P.insert(0.03), P.call(0.04), P.store(0.05, "card_ok", 2.6), P.pspOk(0.06),
+      { t: 0.07, from: "api", to: "customer", kind: "res", fail: true, label: "202 · lost on the way",
+        why: "The phone lost the network. Django and the provider have the payment; the customer only sees an error.",
+        code: ["web/app/page.tsx · pay"], screen: S.notSent },
+      P.again(1.5, "The key survives the error because the amount did not change. Another amount would make a new key, and both tips could be charged: a known limit."),
+      P.tokenize(1.5, "card_ok"), P.token(1.51), P.post(1.52), P.found(1.53), P.call(1.54), P.ignored(1.55), P.pspOk(1.56), P.apiOk(1.57), P.push(1.58),
+      ...payinTail(3.1, "CONFIRMED"), P.poll(3.6), P.reply(3.6, "CONFIRMED"),
+    ],
+  },
+  {
+    id: "down502", title: "Provider down",
+    intro: "The simulator is unreachable. The tip stays PENDING with nothing charged; the retry reuses it.",
+    steps: [
+      P.click(0), P.tokenize(0, "card_ok"), P.token(0.01), P.post(0.02), P.insert(0.03), P.callFail(0.04),
+      { t: 0.05, from: "api", to: "customer", kind: "res", tone: "bad", label: "502 Bad Gateway",
+        detail: json({ detail: "Payment provider unavailable." }),
+        why: "The tip stays PENDING in the database, with nothing at the provider. Nothing was charged.",
+        code: ["api/tips/views.py · NewTipView.post"], screen: S.notSent },
+      P.again(4, "The tip is PENDING with nothing at the provider. Same key: the retry finds it and asks again."),
+      P.tokenize(4, "card_ok"), P.token(4.01), P.post(4.02), P.found(4.03), P.call(4.04), P.store(4.05, "card_ok", 6.6), P.pspOk(4.06), P.apiOk(4.07), P.push(4.08),
+      ...payinTail(7.1, "CONFIRMED"), P.poll(7.6), P.reply(7.6, "CONFIRMED"),
+    ],
+  },
+  {
+    id: "early", title: "Webhook before the reply",
+    intro: "The webhook beats the provider's 202 back to Django. It works because the tip was committed before the call.",
+    steps: [
+      P.click(0), P.tokenize(0, "card_ok"), P.token(0.01), P.post(0.02), P.insert(0.03), P.call(0.04), P.store(0.05, "card_ok", 2.6),
+      { ...P.due(3.1), why: "The provider's 202 is still on its way to Django: a slow network. The loop does not wait for it." },
+      P.hook(3.1, "CONFIRMED"), P.sig(3.11),
+      { ...P.settle(3.12, "CONFIRMED"), why: "Found, because the INSERT was committed before the provider call. Had both been in one transaction, the row would be invisible here: 404, and a retry." },
+      P.ack(3.13), P.delivered(3.14),
+      P.pspOk(3.4, "202 Accepted (late)"),
+      { ...P.apiOk(3.41), why: "The view replies with the tip it read before the call: still PENDING. The next poll shows the truth." },
+      P.push(3.42), P.poll(3.5), P.reply(3.5, "CONFIRMED"),
+    ],
+  },
+  {
+    id: "appdown", title: "App down, webhook retried",
+    intro: "Django is down when the webhook fires. The simulator retries, 2 s then 4 s later, until it gets a 2xx.",
+    steps: [
+      ...payinHead("card_ok", 2.6),
+      { t: 2, from: "api", to: "api", label: "api stops", tone: "bad",
+        why: "Say a restart during a deploy.", code: ["compose.yaml · api"] },
+      P.due(3.1), P.hookFail(3.1), P.postpone(3.1, 1),
+      { t: 3.6, from: "customer", to: "api", label: `GET /api/tips/${TIP}`, fail: true,
+        why: "Any error but 404 is a network or server problem: the page keeps asking.",
+        code: ["web/app/tips/[id]/page.tsx · poll"] },
+      P.due(5.6), P.hookFail(5.6), P.postpone(5.6, 2),
+      { t: 8, from: "api", to: "api", label: "api back", tone: "ok",
+        why: "Docker restarted it. The tip is still PENDING in PostgreSQL.", code: ["compose.yaml · api"] },
+      ...payinTail(9.6, "CONFIRMED"),
+      { ...P.poll(10.1), why: "Five attempts over about 30 s. Down for longer: the reconciler, every 30 s, asks the provider about tips still pending a minute after they were sent." },
+      P.reply(10.1, "CONFIRMED"),
+    ],
+  },
+  {
+    id: "replay", title: "Webhook sent twice",
+    intro: "Django settles the tip but its 200 never gets back. The simulator sends the same webhook again; its event_id is known, so nothing changes.",
+    steps: [
+      ...payinHead("card_ok", 2.6),
+      P.due(3.1), P.hook(3.1, "CONFIRMED"), P.sig(3.11), P.settle(3.12, "CONFIRMED"),
+      { t: 3.13, from: "api", to: "loop", kind: "res", fail: true, label: "200 · lost",
+        why: "The answer is lost on the way back. The simulator cannot tell the tip was settled.",
+        code: ["psp/delivery.py · Delivery._send"] },
+      P.poll(3.6), P.reply(3.6, "CONFIRMED"),
+      { ...P.postpone(8.1, 1), why: "No answer within the 5 s timeout: counted as a failure, sent again in 2 s." },
+      P.due(10.6), P.hook(10.6, "CONFIRMED"), P.sig(10.61),
+      { t: 10.62, from: "api", to: "db", label: "event_id seen → skip",
+        detail: `INSERT received_event '${EVENT.CONFIRMED}'\n→ already there: tip not touched\nINSERT tip_event DUPLICATE CONFIRMED`,
+        why: "Every delivery of one result carries the same event_id, kept with the first settle. Seen: skipped, only noted for the manager. A different result has another event_id: then WHERE status = 'PENDING' matches nothing, and the first result wins.",
+        code: ["api/tips/services.py · settle_tip", "api/tips/models.py · ReceivedEventQuerySet.first_time"],
+        touch: [["tip", TIP], ["received_event", EVENT.CONFIRMED]], set: [ev(10.62, "DUPLICATE", "CONFIRMED")] },
+      P.ack(10.63), P.delivered(10.64),
+    ],
+  },
+  {
+    id: "forged", title: "Forged webhook",
+    lanes: [...PAYIN_LANES, "attacker"],
+    intro: "Someone posts a fake CONFIRMED for a refused card. The HMAC signature stops it.",
+    steps: [
+      ...payinHead("card_refused", 2.6),
+      { t: 1.5, from: "attacker", to: "api", label: "POST /api/webhooks/payments",
+        detail: `X-Psp-Timestamp: ${TS}\nX-Psp-Signature: 0000…(a guess)\n${json({ event_id: "made up", reference: TIP, amount_cents: TIP_CENTS, outcome: "CONFIRMED" })}`,
+        why: "The route is public: the provider must reach it without a login. Anyone who knows the tip ID can call it too.",
+        code: ["api/tips/views.py · PaymentWebhookView.post"] },
+      { t: 1.51, from: "api", to: "api", label: "is_signed(raw body, timestamp) ✕", tone: "bad",
+        detail: "hmac.compare_digest(expected, '0000…') → False",
+        why: "Without the shared secret, nobody can compute the right signature for this time and body.",
+        code: ["api/tips/signature.py · is_signed"] },
+      { t: 1.52, from: "api", to: "attacker", kind: "res", tone: "bad", label: "401 Bad signature",
+        detail: json({ detail: "Bad signature." }),
+        why: "Rejected before the body is even parsed. The tip is unchanged.",
+        code: ["api/tips/views.py · PaymentWebhookView.post"], touch: [["tip", TIP]] },
+      ...payinTail(3.1, "REFUSED"), P.poll(3.6), P.reply(3.6, "REFUSED"),
+    ],
+  },
+  {
+    id: "amount", title: "Amount differs",
+    intro: "The webhook reports another amount. Django refuses it with 422 and the tip stays PENDING.",
+    steps: [
+      ...payinHead("card_ok", 2.6),
+      P.due(3.1),
+      { ...P.hook(3.1, "CONFIRMED", 50), why: "This simulator always sends back the amount it got. Shown because the check exists." },
+      P.sig(3.11),
+      { t: 3.12, from: "api", to: "db", label: "SELECT tip → 500 ≠ 50", tone: "bad",
+        detail: "tip.amount_cents = 500\nwebhook amount_cents = 50\n→ AmountMismatch",
+        why: "Checked before anything is written. Confirming would record money that was not received. A REFUSED with another amount is applied: no money moved.",
+        code: ["api/tips/services.py · settle_tip"], touch: [["tip", TIP]] },
+      { t: 3.13, from: "api", to: "loop", kind: "res", tone: "bad", label: "422 Amount differs",
+        detail: json({ detail: "Amount differs." }),
+        why: "Not a 2xx, so the simulator will try again.",
+        code: ["api/tips/views.py · PaymentWebhookView.post"] },
+      P.postpone(3.14, 1),
+      { t: 33, from: "loop", to: "store", label: "attempts 2 to 5: same 422",
+        detail: "attempts = 5 → never sent again",
+        why: "The tip stays PENDING. The reconciler asks the provider a minute later, gets the same amount, and logs an error: fixed by hand.",
+        code: ["psp/store.py · Store.due"], set: [["payment", TIP, { attempts: 5, due_at: NONE }]] },
+    ],
+  },
+].map((sc) => ({ flow: "payin", lanes: PAYIN_LANES, tables: PAYIN_TABLES, screen: S.form, init: [], ...sc }));
+
+// ---------- Payout: November 2026, paid in December ----------
+
+const MONTH = "2026-11";
+const FIRST_DAY = "2026-11-01";
+const NAME = { ana: "Ana", bob: "Bob", chloe: "Chloé" };
+const IBAN = { ana: "FR76 …0189", bob: "FR76 …4521", chloe: "FR76 …7310", refused: "FR76 9999 …9928" };
+const REF = { ana: "b52e…a07", bob: "c9d0…31f", chloe: "e17f…6b2", chloe2: "f08a…d45" };
+const LATE_TIP = "8b1e…f40";
+
+// Manager screen. rows: [name, status, cents]
+const M = (rows, extra = {}) => ({ who: "manager", url: "/manager/payouts", title: "Versements à l'équipe", sub: "novembre 2026", rows, ...extra });
+
+const Q = {
+  click: (t, cents, action = "Verser") => ({
+    t, from: "manager", to: "manager", label: `« ${action} ${eur(cents)} »`,
+    detail: action === "Verser" ? `« Verser ${eur(cents)} »\n→ « Confirmer le versement de ${eur(cents)} ? »` : `« ${action} ${eur(cents)} »`,
+    why: action === "Verser"
+      ? "Two clicks on purpose: after this, the month's amounts and planning never change."
+      : "One click is enough: nobody is paid twice.",
+    code: ["web/app/manager/payouts/payouts-section.tsx · PayButton"],
+  }),
+  post: (t, tag, why) => ({
+    t, tag, from: "manager", to: "api", label: `POST /api/manager/payouts/${MONTH}`,
+    why: why ?? "Manager route: session cookie and CSRF token. It pays the month on screen only.",
+    code: ["web/lib/api.ts · payMonth", "api/payouts/views.py · PayoutsView.post", "api/payouts/services.py · pay_month"],
+  }),
+  lock: (t, tag) => ({
+    t, tag, from: "api", to: "db", tx: "begin", label: "BEGIN · INSERT closed_month",
+    detail: `get_or_create(first_day = ${FIRST_DAY})\n→ created`,
+    why: "First statement of the transaction. A second click blocks on this row's unique key until the first commits, then finds it. A closed month also locks the planning: no share can move.",
+    code: ["api/payouts/services.py · _close", "api/team/services.py · close_month"],
+    set: [["closed_month", FIRST_DAY, { first_day: FIRST_DAY }]],
+  }),
+  total: (t, pot, tag) => ({
+    t, tag, from: "api", to: "db", label: `month_total → pot ${pot}`,
+    detail: `confirmed tips × who was on each shift\npot ${pot} · every pot has someone`,
+    why: "Refused with 409 if the month is not over, a tip is still pending, there are no tips, or a shift has tips and nobody to share them: the restaurant would keep staff money.",
+    code: ["api/payouts/services.py · _close", "api/team/stats.py · month_total"],
+  }),
+  owed: (t, list, tag) => ({
+    t, tag, from: "api", to: "db", label: `INSERT payout × ${list.length} · DUE`,
+    detail: list.map(([who, cents]) => `${NAME[who].padEnd(6)} ${cents}  DUE`).join("\n"),
+    why: "One payout per person per month: a unique constraint. The amount is saved, never recalculated.",
+    code: ["api/payouts/services.py · _owed"],
+    set: list.map(([who, cents]) => ["payout", who, { member: NAME[who], amount_cents: cents, status: "DUE", reference: NONE, iban: NONE }]),
+  }),
+  link: (t, links, pot, tag) => ({
+    t, tag, from: "api", to: "db", label: "INSERT payout_tips",
+    detail: `confirmed tips read again: ${pot} = pot ✓\n` + links.map(([who, n]) => `${NAME[who]} ← ${n} tips`).join("\n"),
+    why: "Which tips each payout is made of: those of the shifts the person worked, so a tip is in several payouts. The sum is read again: a webhook may have confirmed a tip since.",
+    code: ["api/payouts/services.py · _link_tips"],
+    set: links.map(([who, n]) => ["payout_tips", who, { payout: NAME[who], tips: `${n} tips` }]),
+  }),
+  commit: (t, tag) => ({
+    t, tag, from: "api", to: "db", tx: "commit", label: "COMMIT", tone: "ok",
+    why: "The month is closed and the amounts saved. Sending comes after, never inside: the webhook must find the payout.",
+    code: ["api/payouts/services.py · pay_month"],
+  }),
+  closeAll: (t, list, pot, links, tag) => ({
+    t, tag, from: "api", to: "db", label: "close + save payouts · one transaction",
+    detail: `BEGIN\nINSERT closed_month ${FIRST_DAY}\nmonth_total → pot ${pot}\n`
+      + list.map(([who, cents]) => `INSERT payout ${NAME[who]} ${cents} DUE`).join("\n")
+      + `\nINSERT payout_tips\nCOMMIT`,
+    why: "The transaction from « Pay the month », folded into one step.",
+    code: ["api/payouts/services.py · _close"],
+    set: [
+      ["closed_month", FIRST_DAY, { first_day: FIRST_DAY }],
+      ...list.map(([who, cents]) => ["payout", who, { member: NAME[who], amount_cents: cents, status: "DUE", reference: NONE, iban: NONE }]),
+      ...links.map(([who, n]) => ["payout_tips", who, { payout: NAME[who], tips: `${n} tips` }]),
+    ],
+  }),
+  unpaid: (t, seen, tag, why) => ({
+    t, tag, from: "api", to: "db", label: "SELECT payouts not CONFIRMED",
+    detail: seen,
+    why: why ?? "pay_month sends whatever is not paid yet. That is why clicking again is safe.",
+    code: ["api/payouts/services.py · pay_month"],
+  }),
+  start: (t, who, { tag, iban = IBAN[who], ref = REF[who], why } = {}) => ({
+    t, tag, from: "api", to: "db", label: `start(${NAME[who]}) → PENDING`,
+    detail: `UPDATE payout SET status = 'PENDING',\n  reference = uuid4(), iban = '${iban}'\nWHERE id = … AND status IN ('DUE', 'REFUSED')\n→ 1 row`,
+    why: why ?? "One statement checks and starts: two clicks cannot both start a payout. The IBAN is copied, encrypted like the member's: it says where the money went, even after a change of bank.",
+    code: ["api/payouts/services.py · _send", "api/payouts/models.py · PayoutQuerySet.start"],
+    set: [["payout", who, { status: "PENDING", reference: ref, iban }]],
+  }),
+  call: (t, cents, { tag, ref, iban, why }) => ({
+    t, tag, from: "api", to: "psp", label: "POST /payouts",
+    detail: json({ reference: ref, amount_cents: cents, iban }),
+    why: why ?? "Same provider port as tips. A second file at the provider: money in and money out never share a reference.",
+    code: ["api/tips/provider.py · SimulatedProvider.request_payout"],
+  }),
+  store: (t, ref, cents, outcome) => ({
+    t, from: "psp", to: "store", label: "INSERT OR IGNORE payment",
+    detail: `outcome = ${outcome}   (${outcome === "REFUSED" ? "the test IBAN the bank refuses" : "IBAN accepted"})\ndue_at  = now + 2 to 4 s`,
+    why: "The test bank refuses one IBAN and accepts any other.",
+    code: ["psp/server.py · parse_payout", "psp/store.py · Store.add"],
+    set: [["ppay", ref, { reference: ref, amount_cents: cents, outcome, attempts: 0, delivered_at: NONE }]],
+  }),
+  pspOk: (t, ref, tag) => ({
+    t, tag, from: "psp", to: "api", kind: "res", label: "202 Accepted",
+    detail: json({ reference: ref }),
+    why: "Accepted, not paid. The result comes later, by webhook.",
+    code: ["psp/server.py · Handler.do_POST"],
+  }),
+  done: (t, screen, tag) => ({
+    t, tag, from: "api", to: "manager", kind: "res", label: "204 No Content",
+    why: "Every payout is on its way. The page reloads the month at once, then every 3 s.",
+    code: ["api/payouts/views.py · PayoutsView.post", "web/app/manager/use-live.ts · useLive"],
+    screen,
+  }),
+  hook: (t, ref, cents, outcome) => ({
+    t, from: "loop", to: "api", label: "POST /api/webhooks/payouts",
+    detail: `${SIG}\n${json({ event_id: `uuid5(${ref}, ${outcome})`, reference: ref, amount_cents: cents, outcome })}`,
+    why: "Same loop and signature as tips, second file. Matched by reference, not by payout ID.",
+    code: ["psp/delivery.py · Delivery._send", "api/payouts/views.py · PayoutWebhookView.post"],
+  }),
+  settle: (t, who, ref, outcome) => ({
+    t, from: "api", to: "db", label: `UPDATE payout → ${outcome}`,
+    tone: outcome === "REFUSED" ? "bad" : undefined,
+    detail: `signature ✓ · amount ✓\nBEGIN\nINSERT received_event → new\nUPDATE payout SET status = '${outcome}'\nWHERE reference = '${ref}' AND status = 'PENDING'\n→ 1 row\nCOMMIT`,
+    why: outcome === "REFUSED"
+      ? "Refused by the bank. Final at the provider: this reference is spent."
+      : "Same rule as tips: the first result wins, a replay changes nothing.",
+    code: ["api/payouts/services.py · settle_payout", "api/payouts/models.py · PayoutQuerySet.settle"],
+    set: [["payout", who, { status: outcome }]],
+  }),
+  ack: (t) => ({
+    t, from: "api", to: "loop", kind: "res", label: "200 Received", tone: "ok",
+    why: "Delivered: the loop will not send it again.",
+    code: ["api/payouts/views.py · PayoutWebhookView.post"],
+  }),
+  delivered: (t, ref) => ({
+    t, from: "loop", to: "store", label: "UPDATE payment SET delivered_at",
+    why: "Never sent again.",
+    code: ["psp/store.py · Store.mark_delivered"],
+    set: [["ppay", ref, { delivered_at: at(t) }]],
+  }),
+  refresh: (t) => ({
+    t, from: "manager", to: "api", label: `GET /api/manager/payouts/${MONTH}`,
+    why: "The automatic reload, every 3 s.",
+    code: ["web/app/manager/use-live.ts · useLive", "api/payouts/views.py · PayoutsView.get"],
+  }),
+  marks: (t, screen, marks) => ({
+    t, from: "api", to: "manager", kind: "res", label: `200 · tips ${marks}`,
+    detail: "for each tip, the statuses of its payouts:\nall CONFIRMED → PAID · some → PARTLY\nnone → DUE · in no payout → LATE",
+    why: "The mark is not stored: it follows the payouts, so the two cannot disagree.",
+    code: ["api/payouts/services.py · _marked_tips"],
+    screen,
+  }),
+};
+
+// One payout sent: start it, post it, the provider stores it and says 202.
+function sendOne(t, who, cents, outcome, opts = {}) {
+  const ref = opts.ref ?? REF[who];
+  const iban = opts.iban ?? IBAN[who];
+  return [
+    Q.start(t, who, { ...opts, ref, iban }),
+    Q.call(t + 0.01, cents, { tag: opts.tag, ref, iban }),
+    Q.store(t + 0.02, ref, cents, outcome),
+    Q.pspOk(t + 0.03, ref, opts.tag),
+  ];
+}
+
+// One payout settled by webhook.
+function settleOne(t, who, ref, cents, outcome) {
+  return [Q.hook(t, ref, cents, outcome), Q.settle(t + 0.01, who, ref, outcome), Q.ack(t + 0.02), Q.delivered(t + 0.03, ref)];
+}
+
+const PAYOUT_LANES = ["manager", "api", "db", "psp", "store", "loop"];
+const PAYOUT_TABLES = ["member", "closed_month", "payout", "payout_tips", "ppay"];
+const MEMBERS_OK = [["member", "ana", { first_name: "Ana", iban: IBAN.ana }], ["member", "bob", { first_name: "Bob", iban: IBAN.bob }]];
+
+const PAYOUT = [
+  {
+    id: "pay", title: "Pay the month",
+    intro: "November is over. The manager pays Ana and Bob. One transaction saves the amounts; then each payout is sent and settled by webhook.",
+    init: MEMBERS_OK,
+    screen: M([["Ana", "DUE", 4000], ["Bob", "DUE", 5000]], { button: "Verser 90,00 €", note: "An estimate: nothing is saved until the month is closed." }),
+    steps: [
+      Q.click(0, 9000), Q.post(0), Q.lock(0.01), Q.total(0.02, 9000),
+      Q.owed(0.03, [["ana", 4000], ["bob", 5000]]), Q.link(0.04, [["ana", 18], ["bob", 23]], 9000), Q.commit(0.05),
+      Q.unpaid(0.06, "Ana DUE · Bob DUE"),
+      ...sendOne(0.07, "ana", 4000, "CONFIRMED"),
+      ...sendOne(0.11, "bob", 5000, "CONFIRMED"),
+      Q.done(0.15, M([["Ana", "PENDING", 4000], ["Bob", "PENDING", 5000]])),
+      ...settleOne(2.8, "ana", REF.ana, 4000, "CONFIRMED"),
+      ...settleOne(3.4, "bob", REF.bob, 5000, "CONFIRMED"),
+      Q.refresh(3.5),
+      Q.marks(3.5, M([["Ana", "CONFIRMED", 4000], ["Bob", "CONFIRMED", 5000]], { note: "Every tip of the month: PAID." }), "PAID"),
+    ],
+  },
+  {
+    id: "refused", title: "Refused IBAN, then retry",
+    intro: "Chloé's IBAN is the one the test bank refuses. The manager fixes it and clicks again: a new reference is used.",
+    init: [MEMBERS_OK[0], ["member", "chloe", { first_name: "Chloé", iban: IBAN.refused }]],
+    screen: M([["Ana", "DUE", 4000], ["Chloé", "DUE", 3000]], { button: "Verser 70,00 €" }),
+    steps: [
+      Q.click(0, 7000), Q.post(0),
+      Q.closeAll(0.01, [["ana", 4000], ["chloe", 3000]], 7000, [["ana", 18], ["chloe", 12]]),
+      Q.unpaid(0.02, "Ana DUE · Chloé DUE"),
+      ...sendOne(0.03, "ana", 4000, "CONFIRMED"),
+      ...sendOne(0.07, "chloe", 3000, "REFUSED", { iban: IBAN.refused }),
+      Q.done(0.11, M([["Ana", "PENDING", 4000], ["Chloé", "PENDING", 3000]])),
+      ...settleOne(2.8, "ana", REF.ana, 4000, "CONFIRMED"),
+      ...settleOne(3.3, "chloe", REF.chloe, 3000, "REFUSED"),
+      Q.refresh(3.5),
+      Q.marks(3.5, M([["Ana", "CONFIRMED", 4000], ["Chloé", "REFUSED", 3000]], { button: "Réessayer 30,00 €", note: "Tips Chloé shares: PARTLY paid." }), "PARTLY"),
+      { t: 20, from: "manager", to: "api", label: "PUT /api/manager/members/3",
+        detail: json({ iban: IBAN.chloe }),
+        why: "The manager fixes the account in the team tab.",
+        code: ["web/app/manager/team/member-form.tsx", "api/team/views.py · MemberView.put"] },
+      { t: 20.01, from: "api", to: "db", label: "UPDATE member SET iban",
+        why: "The refused payout keeps the old IBAN: it records where the money was sent.",
+        code: ["api/team/services.py"], set: [["member", "chloe", { iban: IBAN.chloe }]] },
+      Q.click(30, 3000, "Réessayer"),
+      Q.post(30, undefined, "The same route: pay_month is safe to call again."),
+      { t: 30.01, from: "api", to: "db", label: "closed_month → exists, skip",
+        detail: `get_or_create(first_day = ${FIRST_DAY})\n→ created = False\n→ amounts already saved, not recomputed`,
+        why: "Closing happens once. A second call only sends what is not CONFIRMED.",
+        code: ["api/payouts/services.py · _close"], touch: [["closed_month", FIRST_DAY]] },
+      Q.unpaid(30.02, "Chloé REFUSED"),
+      ...sendOne(30.03, "chloe", 3000, "CONFIRMED", {
+        ref: REF.chloe2,
+        why: "REFUSED may start again. New reference: a refusal is final at the provider, so the old one would be ignored. The new IBAN is copied.",
+      }),
+      Q.done(30.07, M([["Ana", "CONFIRMED", 4000], ["Chloé", "PENDING", 3000]])),
+      ...settleOne(33, "chloe", REF.chloe2, 3000, "CONFIRMED"),
+      Q.refresh(33.5),
+      Q.marks(33.5, M([["Ana", "CONFIRMED", 4000], ["Chloé", "CONFIRMED", 3000]], { note: "Every tip of the month: PAID." }), "PAID"),
+    ],
+  },
+  {
+    id: "noiban", title: "No IBAN",
+    intro: "Chloé has no IBAN. She stays due; Ana and Bob are paid.",
+    init: [...MEMBERS_OK, ["member", "chloe", { first_name: "Chloé", iban: NONE }]],
+    screen: M([["Ana", "DUE", 4000], ["Bob", "DUE", 5000], ["Chloé", "NOIBAN", 3000]], { button: "Verser 120,00 €" }),
+    steps: [
+      Q.click(0, 12000), Q.post(0),
+      Q.closeAll(0.01, [["ana", 4000], ["bob", 5000], ["chloe", 3000]], 12000, [["ana", 18], ["bob", 23], ["chloe", 12]]),
+      Q.unpaid(0.02, "Ana DUE · Bob DUE · Chloé DUE"),
+      ...sendOne(0.03, "ana", 4000, "CONFIRMED"),
+      ...sendOne(0.07, "bob", 5000, "CONFIRMED"),
+      { t: 0.11, from: "api", to: "api", label: "Chloé: no IBAN → skip",
+        detail: "payout.member.iban is empty\n→ return: stays DUE",
+        why: "One missing account must not stop the others from being paid.",
+        code: ["api/payouts/services.py · _send"], touch: [["payout", "chloe"]] },
+      Q.done(0.12, M([["Ana", "PENDING", 4000], ["Bob", "PENDING", 5000], ["Chloé", "NOIBAN", 3000]])),
+      ...settleOne(2.8, "ana", REF.ana, 4000, "CONFIRMED"),
+      ...settleOne(3.4, "bob", REF.bob, 5000, "CONFIRMED"),
+      Q.refresh(3.5),
+      Q.marks(3.5, M([["Ana", "CONFIRMED", 4000], ["Bob", "CONFIRMED", 5000], ["Chloé", "NOIBAN", 3000]], { button: "Réessayer 30,00 €", note: "Tips Chloé shares: PARTLY paid. Once she has an IBAN, « Réessayer » sends hers." }), "PARTLY"),
+    ],
+  },
+  {
+    id: "double", title: "Two requests at once",
+    intro: "Two requests pay the same month at the same time, #1 and #2. Nobody is paid twice.",
+    init: MEMBERS_OK,
+    screen: M([["Ana", "DUE", 4000], ["Bob", "DUE", 5000]], { button: "Verser 90,00 €" }),
+    steps: [
+      Q.click(0, 9000),
+      Q.post(0, "#1"), Q.lock(0.01, "#1"),
+      Q.post(0.02, "#2", "A second tab, or the same request sent twice."),
+      { t: 0.03, tag: "#2", from: "api", to: "db", label: "INSERT closed_month → waits",
+        detail: "same unique key, held by #1's open transaction\n→ blocked until #1 ends",
+        why: "PostgreSQL makes the second insert wait: if #1 commits, the row exists; if it rolls back, #2 can create it.",
+        code: ["api/team/services.py · close_month"], touch: [["closed_month", FIRST_DAY]] },
+      Q.total(0.04, 9000, "#1"), Q.owed(0.05, [["ana", 4000], ["bob", 5000]], "#1"), Q.link(0.06, [["ana", 18], ["bob", 23]], 9000, "#1"), Q.commit(0.07, "#1"),
+      { t: 0.08, tag: "#2", from: "api", to: "db", label: "→ exists: skip close",
+        detail: "created = False\n→ amounts saved by #1, nothing recomputed",
+        why: "#2 finds the month closed. Its transaction ends at once.",
+        code: ["api/payouts/services.py · _close"], touch: [["closed_month", FIRST_DAY]] },
+      Q.unpaid(0.09, "Ana DUE · Bob DUE", "#1"),
+      Q.start(0.1, "ana", { tag: "#1" }),
+      Q.unpaid(0.11, "Ana PENDING · Bob DUE  (as read now)", "#2", "#2 reads the payouts after #1 started Ana."),
+      Q.call(0.12, 4000, { tag: "#1", ref: REF.ana, iban: IBAN.ana }), Q.store(0.13, REF.ana, 4000, "CONFIRMED"), Q.pspOk(0.14, REF.ana, "#1"),
+      Q.call(0.15, 4000, { tag: "#2", ref: REF.ana, iban: IBAN.ana, why: "Ana is PENDING: sent again with the same reference. Safe: the provider pays a reference once." }),
+      { t: 0.16, from: "psp", to: "store", label: "INSERT OR IGNORE → ignored",
+        detail: "reference already known\n→ row unchanged",
+        why: "Ana is paid once.", code: ["psp/store.py · Store.add"], touch: [["ppay", REF.ana]] },
+      Q.pspOk(0.17, REF.ana, "#2"),
+      Q.start(0.18, "bob", { tag: "#1" }),
+      { t: 0.19, tag: "#2", from: "api", to: "db", label: "start(Bob) → 0 rows",
+        detail: "UPDATE payout SET status = 'PENDING' …\nWHERE id = … AND status IN ('DUE', 'REFUSED')\n→ 0 rows: #1 started it",
+        why: "#2 read Bob as DUE, but #1 got there first. The UPDATE checks again: one start only, so no second reference.",
+        code: ["api/payouts/models.py · PayoutQuerySet.start"], touch: [["payout", "bob"]] },
+      Q.done(0.2, undefined, "#2"),
+      Q.call(0.21, 5000, { tag: "#1", ref: REF.bob, iban: IBAN.bob }), Q.store(0.22, REF.bob, 5000, "CONFIRMED"), Q.pspOk(0.23, REF.bob, "#1"),
+      Q.done(0.24, M([["Ana", "PENDING", 4000], ["Bob", "PENDING", 5000]]), "#1"),
+      ...settleOne(2.8, "ana", REF.ana, 4000, "CONFIRMED"),
+      ...settleOne(3.4, "bob", REF.bob, 5000, "CONFIRMED"),
+      Q.refresh(3.5),
+      Q.marks(3.5, M([["Ana", "CONFIRMED", 4000], ["Bob", "CONFIRMED", 5000]], { note: "Each paid once." }), "PAID"),
+    ],
+  },
+  {
+    id: "late", title: "Tip still pending",
+    intro: "A tip from 30 November is still pending. Confirmed after the close, it would be in no payout, so the month waits for it.",
+    tables: ["tip", ...PAYOUT_TABLES],
+    init: [...MEMBERS_OK, ["tip", LATE_TIP, { id: LATE_TIP, amount_cents: 500, status: "PENDING", day: "2026-11-30", shift: "EVENING", requested_at: "30/11 23:58", settled_at: NONE }]],
+    screen: M([["Ana", "DUE", 4000], ["Bob", "DUE", 5000]], { button: "Verser 90,00 €", error: "1 pourboire encore en attente : le mois ne peut pas être versé avant leur règlement.", note: "« Verser » is disabled while a tip is pending." }),
+    steps: [
+      Q.post(0, undefined, "Sent anyway, say from a tab opened before the warning. The server checks again."),
+      Q.lock(0.01),
+      { t: 0.02, from: "api", to: "db", label: "pending tips → 1", tone: "bad",
+        detail: `count_pending_tips(${FIRST_DAY}, 2026-11-30) = 1\n→ MonthNotPayable`,
+        why: "Checked after the lock, inside the transaction. The month is over, so no new tip can land in it: once none is pending, none can be confirmed later.",
+        code: ["api/payouts/services.py · _close", "api/tips/services.py · count_pending_tips"], touch: [["tip", LATE_TIP]] },
+      { t: 0.03, from: "api", to: "db", tx: "rollback", label: "ROLLBACK", tone: "bad",
+        why: "The exception undoes the whole transaction: month open again, no payout saved.",
+        code: ["api/payouts/services.py · _close"] },
+      { t: 0.04, from: "api", to: "manager", kind: "res", tone: "bad", label: "409 Conflict",
+        detail: json({ detail: "Some tips are still pending." }),
+        why: "The dashboard shows a generic error and keeps reloading.",
+        code: ["api/payouts/views.py · PayoutsView.post"],
+        screen: M([["Ana", "DUE", 4000], ["Bob", "DUE", 5000]], { button: "Verser 90,00 €", error: "Action impossible. Réessayez." }) },
+      { t: 3, from: "loop", to: "api", label: "POST /api/webhooks/payments",
+        detail: `${SIG}\n${json({ event_id: "5b8f…2c0", reference: LATE_TIP, amount_cents: 500, outcome: "CONFIRMED" })}`,
+        why: "Its webhook comes in. Had it been lost, the reconciler would ask the provider within about 90 s.",
+        code: ["api/tips/views.py · PaymentWebhookView.post"] },
+      { t: 3.01, from: "api", to: "db", label: "settle tip → CONFIRMED",
+        detail: `BEGIN\nINSERT received_event → new\nUPDATE tip SET status = 'CONFIRMED'\nWHERE id = '${LATE_TIP}' AND status = 'PENDING'\n→ 1 row\nINSERT tip_event WEBHOOK CONFIRMED\nCOMMIT`,
+        why: "As in pay-in: one transaction, the first result wins.",
+        code: ["api/tips/services.py · settle_tip"], set: [["tip", LATE_TIP, { status: "CONFIRMED", settled_at: at(3.01) }]] },
+      P.ack(3.02),
+      Q.refresh(3.5),
+      { t: 3.5, from: "api", to: "manager", kind: "res", label: "200 · nothing pending",
+        why: "The warning goes. The estimate includes the new tip, and « Verser » comes back with the new total.",
+        code: ["api/payouts/views.py · PayoutsView.get"],
+        screen: M([["Ana", "DUE", 4250], ["Bob", "DUE", 5250]], { button: "Verser 95,00 €" }) },
+      Q.click(5, 9500),
+      Q.post(5),
+      Q.closeAll(5.01, [["ana", 4250], ["bob", 5250]], 9500, [["ana", 19], ["bob", 24]]),
+      Q.unpaid(5.02, "Ana DUE · Bob DUE"),
+      ...sendOne(5.03, "ana", 4250, "CONFIRMED"),
+      ...sendOne(5.07, "bob", 5250, "CONFIRMED"),
+      { ...Q.done(5.11, M([["Ana", "PENDING", 4250], ["Bob", "PENDING", 5250]])), why: "The late tip is in the amounts now. Webhooks settle the payouts as in « Pay the month »." },
+    ],
+  },
+].map((sc) => ({ flow: "payout", lanes: PAYOUT_LANES, tables: PAYOUT_TABLES, ...sc }));
+
+const SCENARIOS = { payin: PAYIN, payout: PAYOUT };
+
+// ---------- State: replay steps 0..i ----------
+
+function stateAt(sc, i) {
+  const s = { rows: {}, screen: sc.screen, changed: new Set(), touched: new Set(), inTx: false };
+  for (const name of sc.tables) {
+    s.rows[name] = new Map();
+  }
+
+  apply(s, { set: sc.init }, false);
+  for (let k = 0; k <= i; k++) {
+    apply(s, sc.steps[k], k === i);
+  }
+
+  return s;
+}
+
+function apply(s, step, isCurrent) {
+  if (step.tx === "begin") {
+    s.inTx = true;
+  }
+
+  // Upsert each row. A row created inside a transaction stays marked until COMMIT.
+  for (const [table, key, fields] of step.set ?? []) {
+    const rows = s.rows[table];
+    if (!rows) {
+      continue;
+    }
+
+    const old = rows.get(key);
+    const row = { ...(old ?? { _tx: s.inTx }), ...fields };
+    rows.set(key, row);
+    if (!isCurrent) {
+      continue;
+    }
+
+    for (const field of Object.keys(fields)) {
+      s.changed.add(`${table}|${key}|${field}`);
+    }
+  }
+
+  if (step.tx === "commit") {
+    s.inTx = false;
+    forEachRow(s, (row) => { row._tx = false; });
+  }
+
+  // Rollback drops every row created in the transaction.
+  if (step.tx === "rollback") {
+    s.inTx = false;
+    for (const rows of Object.values(s.rows)) {
+      for (const [key, row] of rows) {
+        if (row._tx) {
+          rows.delete(key);
+        }
+      }
+    }
+  }
+
+  if (isCurrent) {
+    for (const [table, key] of step.touch ?? []) {
+      s.touched.add(`${table}|${key}`);
+    }
+  }
+
+  if (step.screen) {
+    s.screen = step.screen;
+  }
+}
+
+function forEachRow(s, fn) {
+  for (const rows of Object.values(s.rows)) {
+    rows.forEach(fn);
+  }
+}
+
+// ---------- Sequence diagram ----------
+
+const ROW = 46;
+const TOP = 10;
+const GUTTER = 74;
+const MIN_WIDTH = 820;
+const DOT_MS = 620;
+const STEP_MS = 1150;
+const GAP_MS_PER_S = 320;
+const MAX_GAP_S = 6;
+
+const $ = (id) => document.getElementById(id);
+const svg = $("svg");
+const scroll = $("scroll");
+
+let flow = "payin";
+let sc = PAYIN[0];
+let cur = -1;
+let playing = false;
+let speed = 1;
+let timer = 0;
+let dotFrame = 0;
+let clockFrame = 0;
+let X = {};
+let span = 0;
+
+function laneGroups(lanes) {
+  const groups = [];
+  for (const id of lanes) {
+    const g = LANE[id].group;
+    const last = groups.at(-1);
+    if (last && last.group === g) {
+      last.lanes.push(id);
+      continue;
+    }
+
+    groups.push({ group: g, lanes: [id] });
+  }
+
+  return groups;
+}
+
+function layout() {
+  const width = Math.max(scroll.clientWidth, MIN_WIDTH);
+  span = (width - GUTTER - 10) / sc.lanes.length;
+  X = Object.fromEntries(sc.lanes.map((id, j) => [id, GUTTER + span * (j + 0.5)]));
+  return width;
+}
+
+function render() {
+  const width = layout();
+  const height = TOP * 2 + sc.steps.length * ROW;
+  const groups = laneGroups(sc.lanes);
+
+  // Lane headers, aligned with the diagram below.
+  const offset = -scroll.scrollLeft;
+  $("lanes").innerHTML = groups.map(({ group, lanes }) => {
+    const left = X[lanes[0]] - span / 2 + 3 + offset;
+    const w = span * lanes.length - 6;
+    return `<div class="grp g-${group}" style="left:${left}px;width:${w}px">${esc(GROUP[group])}</div>`;
+  }).join("") + sc.lanes.map((id) =>
+    `<div class="lane" style="left:${X[id] + offset}px"><b>${esc(LANE[id].name)}</b><span>${esc(LANE[id].sub)}</span></div>`
+  ).join("");
+
+  const regions = groups.map(({ group, lanes }) =>
+    `<rect class="region ${group}" x="${X[lanes[0]] - span / 2 + 3}" y="0" width="${span * lanes.length - 6}" height="${height}" rx="6" opacity=".55"/>`
+  ).join("");
+  const lifelines = sc.lanes.map((id) => `<line class="lifeline" x1="${X[id]}" x2="${X[id]}" y1="0" y2="${height}"/>`).join("");
+
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.innerHTML = `<defs>${["ink", "psp", "bad", "ok"].map((m) =>
+    `<marker id="m-${m}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-${m}" d="M0 0L10 5L0 10z"/></marker>`
+  ).join("")}</defs>${regions}${lifelines}${sc.steps.map(rowSvg).join("")}${txBrackets()}<circle id="dot" r="6"/>`;
+
+  update();
+}
+
+// Vertical bars in the gutter: from BEGIN to COMMIT or ROLLBACK.
+function txBrackets() {
+  let out = "";
+  let begin = -1;
+  sc.steps.forEach((step, i) => {
+    if (step.tx === "begin") {
+      begin = i;
+      return;
+    }
+
+    if (!step.tx || begin < 0) {
+      return;
+    }
+
+    const y1 = TOP + begin * ROW + 8;
+    const y2 = TOP + (i + 1) * ROW - 8;
+    out += `<g class="tx ${step.tx}"><rect x="${GUTTER - 12}" y="${y1}" width="4" height="${y2 - y1}" rx="2"/>`
+      + `<text transform="translate(${GUTTER - 16} ${(y1 + y2) / 2}) rotate(-90)" text-anchor="middle">transaction</text></g>`;
+    begin = -1;
+  });
+
+  return out;
+}
+
+function rowClass(step) {
+  const out = [step.kind === "res" ? "res" : "req"];
+  if (step.fail) {
+    out.push("fail");
+  } else if (step.tone) {
+    out.push(step.tone);
+  } else if (LANE[step.from].group === "psp") {
+    out.push("psp");
+  }
+
+  return out.join(" ");
+}
+
+function marker(step) {
+  if (step.fail || step.tone === "bad") {
+    return "m-bad";
+  }
+  if (step.tone === "ok") {
+    return "m-ok";
+  }
+
+  return LANE[step.from].group === "psp" ? "m-psp" : "m-ink";
+}
+
+function rowSvg(step, i) {
+  const y = TOP + i * ROW;
+  const ay = y + ROW * 0.66;
+  const x1 = X[step.from];
+  const x2 = X[step.to];
+  const tag = step.tag ? `<tspan class="tag">${esc(step.tag)} </tspan>` : "";
+  const prev = sc.steps[i - 1];
+  const showTime = !prev || prev.t.toFixed(1) !== step.t.toFixed(1);
+  const time = showTime ? `<text class="time" x="8" y="${ay + 4}">${step.t.toFixed(1)} s</text>` : "";
+
+  let arrow;
+  let label;
+
+  // A step inside one lane: a small loop, on the side with room for the label.
+  if (step.from === step.to) {
+    const dir = sc.lanes.indexOf(step.from) === sc.lanes.length - 1 ? -1 : 1;
+    const w = 24 * dir;
+    arrow = `<path class="arrow" d="M${x1} ${ay - 8} h${w} v14 h${-w + 3 * dir}" marker-end="url(#${marker(step)})"/>`;
+    label = `<text class="label" x="${x1 + 32 * dir}" y="${ay + 3}" text-anchor="${dir > 0 ? "start" : "end"}">${tag}${esc(step.label)}</text>`;
+  } else {
+    const d = x2 > x1 ? 1 : -1;
+    const end = step.fail ? x2 - d * 14 : x2 - d * 4;
+    arrow = `<path class="arrow" d="M${x1 + d * 3} ${ay} H${end}"${step.fail ? "" : ` marker-end="url(#${marker(step)})"`}/>`;
+    if (step.fail) {
+      const cx = x2 - d * 8;
+      arrow += `<path class="cross" d="M${cx - 5} ${ay - 5}l10 10M${cx + 5} ${ay - 5}l-10 10"/>`;
+    }
+    label = `<text class="label" x="${(x1 + x2) / 2}" y="${ay - 8}" text-anchor="middle">${tag}${esc(step.label)}</text>`;
+  }
+
+  return `<g class="row ${rowClass(step)}" data-i="${i}">`
+    + `<rect class="hitbox" x="0" y="${y}" width="100%" height="${ROW}"/>`
+    + `<rect class="band" x="0" y="${y}" width="100%" height="${ROW}"/>`
+    + `${time}${arrow}${label}</g>`;
+}
+
+// ---------- Side panels ----------
+
+function renderNow() {
+  const n = sc.steps.length;
+  if (cur < 0) {
+    $("now").innerHTML = `<p class="kicker">${flow === "payin" ? "Pay-in" : "Payout"} · ${n} steps</p>`
+      + `<h2>${esc(sc.title)}</h2><p class="why">${esc(sc.intro)}</p>`
+      + `<p class="hint">Press <kbd>Space</kbd> to play, <kbd>→</kbd> to step, or click any row.</p>`;
+    return;
+  }
+
+  const s = sc.steps[cur];
+  const chip = (id) => `<span class="g-${LANE[id].group}">${esc(LANE[id].name)}</span>`;
+  const route = s.from === s.to ? chip(s.from) : `${chip(s.from)} → ${chip(s.to)}`;
+  const code = (s.code ?? []).map((ref) => {
+    const [file, fn] = ref.split(" · ");
+    return `<li><code>${esc(file)}</code>${fn ? ` <code class="fn">${esc(fn)}</code>` : ""}</li>`;
+  }).join("");
+
+  $("now").innerHTML = `<p class="kicker">Step ${cur + 1} / ${n} · t = ${s.t.toFixed(2)} s</p>`
+    + `<div class="route">${route}</div>`
+    + `<h2>${s.tag ? `<span class="tag">${esc(s.tag)}</span> ` : ""}${esc(s.label)}</h2>`
+    + (s.detail ? `<pre>${esc(s.detail)}</pre>` : "")
+    + `<p class="why">${esc(s.why ?? "")}</p>`
+    + (code ? `<ul>${code}</ul>` : "");
+}
+
+function renderScreen(screen) {
+  $("screen-title").textContent = screen.who === "manager" ? "Manager's screen" : "Customer's screen";
+  const rows = screen.rows
+    ? `<table>${screen.rows.map(([name, status, cents]) =>
+      `<tr><td>${esc(name)}</td><td><span class="badge ${status}">${esc(STATUS_FR[status])}</span></td><td>${eur(cents)}</td></tr>`
+    ).join("")}</table>`
+    : "";
+
+  $("screen").innerHTML = `<div class="screen ${screen.tone ?? ""}">`
+    + `<div class="url">localhost:3000${esc(screen.url)}</div><div class="body">`
+    + `<h3>${esc(screen.title)}</h3>`
+    + (screen.sub ? `<p class="sub">${esc(screen.sub)}</p>` : "")
+    + (screen.lines ?? []).map((line) => `<p>${esc(line)}</p>`).join("")
+    + rows
+    + (screen.error ? `<p class="err">${esc(screen.error)}</p>` : "")
+    + (screen.button ? `<span class="btn">${esc(screen.button)}</span>` : "")
+    + (screen.note ? `<p class="note">${esc(screen.note)}</p>` : "")
+    + `</div></div>`;
+}
+
+function cell(value) {
+  if (STATUSES.has(value)) {
+    return `<span class="badge ${value}">${value}</span>`;
+  }
+
+  return esc(value);
+}
+
+function renderTables(state) {
+  $("state").innerHTML = sc.tables.map((name) => {
+    const def = TABLE[name];
+    const rows = [...state.rows[name]];
+    const open = rows.some(([, row]) => row._tx);
+    const head = `<h3><span class="sys ${def.sys}"></span>${esc(def.name)}<span class="where">${esc(def.where)}</span>`
+      + (open ? `<span class="txflag">uncommitted</span>` : "") + `</h3>`;
+    if (!rows.length) {
+      return `<div class="tbl">${head}<div class="empty">no row</div></div>`;
+    }
+
+    // One record per column: the panel is narrow, records are few.
+    const body = def.cols.map((col) => {
+      const tds = rows.map(([key, row]) => {
+        const cls = [
+          row._tx ? "tx" : "",
+          state.touched.has(`${name}|${key}`) ? "touch" : "",
+          state.changed.has(`${name}|${key}|${col}`) ? "hit" : "",
+        ].join(" ").trim();
+        return `<td class="${cls}">${cell(row[col] ?? NONE)}</td>`;
+      }).join("");
+      return `<tr><th>${col}</th>${tds}</tr>`;
+    }).join("");
+
+    return `<div class="tbl">${head}<div class="wrap"><table>${body}</table></div></div>`;
+  }).join("");
+}
+
+// ---------- Player ----------
+
+function update() {
+  const state = stateAt(sc, cur);
+
+  svg.querySelectorAll(".row").forEach((g) => {
+    const i = Number(g.dataset.i);
+    g.classList.toggle("past", i < cur);
+    g.classList.toggle("cur", i === cur);
+    g.classList.toggle("future", i > cur);
+  });
+
+  renderNow();
+  renderScreen(state.screen);
+  renderTables(state);
+
+  $("scrub").max = sc.steps.length - 1;
+  $("scrub").value = cur;
+  $("pos").textContent = `${cur + 1} / ${sc.steps.length}`;
+  setClock(cur < 0 ? 0 : sc.steps[cur].t);
+  keepInView();
+}
+
+function setClock(t) {
+  $("clock").textContent = `t = ${t.toFixed(1)} s`;
+}
+
+function keepInView() {
+  if (cur < 0) {
+    scroll.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+
+  const y = TOP + cur * ROW;
+  const top = scroll.scrollTop;
+  const h = scroll.clientHeight;
+  if (y > top + 30 && y + ROW < top + h - 30) {
+    return;
+  }
+
+  scroll.scrollTo({ top: y - h / 3, behavior: "smooth" });
+}
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+// A dot runs along the current arrow, so the eye follows the message.
+function runDot(i) {
+  cancelAnimationFrame(dotFrame);
+  const dot = $("dot");
+  const path = svg.querySelector(`.row[data-i="${i}"] .arrow`);
+  if (!path || !dot || reducedMotion.matches) {
+    return;
+  }
+
+  const length = path.getTotalLength();
+  const duration = DOT_MS / speed;
+  const start = performance.now();
+  dot.classList.add("on");
+
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / duration);
+    const eased = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    const p = path.getPointAtLength(eased * length);
+    dot.setAttribute("cx", p.x);
+    dot.setAttribute("cy", p.y);
+    if (k < 1) {
+      dotFrame = requestAnimationFrame(frame);
+      return;
+    }
+
+    dot.classList.remove("on");
+  };
+  dotFrame = requestAnimationFrame(frame);
+}
+
+// While playing, the clock runs from one step's time to the next.
+function runClock(from, to, duration) {
+  cancelAnimationFrame(clockFrame);
+  const start = performance.now();
+  const frame = (now) => {
+    const k = Math.min(1, (now - start) / duration);
+    setClock(from + (to - from) * k);
+    if (k < 1) {
+      clockFrame = requestAnimationFrame(frame);
+    }
+  };
+  clockFrame = requestAnimationFrame(frame);
+}
+
+function go(i, animate = false) {
+  cancelAnimationFrame(clockFrame);
+  cur = Math.max(-1, Math.min(sc.steps.length - 1, i));
+  update();
+  if (animate && cur >= 0) {
+    runDot(cur);
+  }
+}
+
+function tick() {
+  if (!playing) {
+    return;
+  }
+
+  go(cur + 1, true);
+  const next = sc.steps[cur + 1];
+  if (!next) {
+    pause();
+    return;
+  }
+
+  // A long pause in simulated time gets a longer, but bounded, real pause.
+  const gap = Math.min(MAX_GAP_S, next.t - sc.steps[cur].t);
+  const wait = (STEP_MS + gap * GAP_MS_PER_S) / speed;
+  runClock(sc.steps[cur].t, next.t, wait);
+  timer = setTimeout(tick, wait);
+}
+
+function play() {
+  if (cur >= sc.steps.length - 1) {
+    go(-1);
+  }
+
+  playing = true;
+  setPlayButton();
+  tick();
+}
+
+function pause() {
+  playing = false;
+  clearTimeout(timer);
+  cancelAnimationFrame(clockFrame);
+  if (cur >= 0) {
+    setClock(sc.steps[cur].t);
+  }
+  setPlayButton();
+}
+
+function setPlayButton() {
+  $("i-play").innerHTML = playing ? `<path d="M3 2h4v12H3zM9 2h4v12H9z"/>` : `<path d="M4 2v12l10-6z"/>`;
+  $("b-play").querySelector("span").textContent = playing ? "Pause" : "Play";
+}
+
+// Manual moves stop the playback.
+function jump(i, animate) {
+  pause();
+  go(i, animate);
+}
+
+// ---------- Choosing a scenario ----------
+
+function choose(flowId, scenarioId) {
+  pause();
+  flow = SCENARIOS[flowId] ? flowId : "payin";
+  const list = SCENARIOS[flow];
+  sc = list.find((s) => s.id === scenarioId) ?? list[0];
+  cur = -1;
+  history.replaceState(null, "", `#${flow}/${sc.id}`);
+
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.flow === flow)));
+  $("scenarios").innerHTML = list.map((s) =>
+    `<button type="button" data-id="${s.id}" aria-pressed="${s.id === sc.id}">${esc(s.title)}</button>`
+  ).join("");
+
+  scroll.scrollTop = 0;
+  render();
+}
+
+document.querySelector(".tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) {
+    choose(b.dataset.flow);
+  }
+});
+
+$("scenarios").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) {
+    choose(flow, b.dataset.id);
+  }
+});
+
+svg.addEventListener("click", (e) => {
+  const row = e.target.closest(".row");
+  if (row) {
+    jump(Number(row.dataset.i), true);
+  }
+});
+
+$("b-first").addEventListener("click", () => jump(-1));
+$("b-prev").addEventListener("click", () => jump(cur - 1));
+$("b-next").addEventListener("click", () => jump(cur + 1, true));
+$("b-play").addEventListener("click", () => (playing ? pause() : play()));
+$("scrub").addEventListener("input", (e) => jump(Number(e.target.value)));
+
+document.querySelector(".speed").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) {
+    return;
+  }
+
+  speed = Number(b.dataset.speed);
+  document.querySelectorAll(".speed button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input") || e.metaKey || e.ctrlKey || e.altKey) {
+    return;
+  }
+
+  const keys = {
+    " ": () => (playing ? pause() : play()),
+    ArrowRight: () => jump(cur + 1, true),
+    ArrowLeft: () => jump(cur - 1),
+    Home: () => jump(-1),
+    End: () => jump(sc.steps.length - 1),
+  };
+  if (!keys[e.key]) {
+    return;
+  }
+
+  e.preventDefault();
+  keys[e.key]();
+});
+
+// Lane headers follow a horizontal scroll of the diagram.
+scroll.addEventListener("scroll", () => {
+  const offset = -scroll.scrollLeft;
+  const groups = $("lanes").querySelectorAll(".grp");
+  const lanes = $("lanes").querySelectorAll(".lane");
+  laneGroups(sc.lanes).forEach(({ lanes: ids }, j) => {
+    groups[j].style.left = `${X[ids[0]] - span / 2 + 3 + offset}px`;
+  });
+  sc.lanes.forEach((id, j) => {
+    lanes[j].style.left = `${X[id] + offset}px`;
+  });
+});
+
+new ResizeObserver(() => render()).observe(scroll);
+
+const [hashFlow, hashId] = location.hash.slice(1).split("/");
+choose(hashFlow || "payin", hashId);
+</script>
+</body>
+</html>
