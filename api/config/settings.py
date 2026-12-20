@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "rest_framework",
     "tips",
+    "team",
 ]
 
 MIDDLEWARE = [
