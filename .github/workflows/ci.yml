@@ -78,6 +78,8 @@ jobs:
     env:
       DB_HOST: localhost
       DB_PORT: 5432
+      # Demo values for the secrets: these tests need none of the real ones.
+      DEMO: 1
 
     steps:
       - uses: actions/checkout@v7

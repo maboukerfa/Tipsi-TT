@@ -12,7 +12,15 @@ from tips.day import Shift, today
 from tips.models import EventKind, Tip, TipStatus
 
 
+@override_settings(DEMO=True)
 class LoadDemoTest(TestCase):
+    @override_settings(DEMO=False)
+    def test_nothing_without_demo(self):
+        # A real restaurant's first start: no sample people or tips.
+        call_command("load_demo")
+
+        self.assertEqual((Member.objects.count(), Tip.objects.count()), (0, 0))
+
     def test_fills_two_days(self):
         call_command("load_demo")
 
@@ -98,12 +106,10 @@ class LoadDemoTest(TestCase):
         call_command("load_demo")
         before = (Member.objects.count(), Tip.objects.count(), Attendance.objects.count())
 
-        with patch.dict("os.environ", MANAGER_PASSWORD="other"):
-            call_command("load_demo")
+        call_command("load_demo")
 
         after = (Member.objects.count(), Tip.objects.count(), Attendance.objects.count())
         self.assertEqual(before, after)
-        self.assertTrue(User.objects.get().check_password("pourboire"))
 
     def test_leaves_an_existing_team_alone(self):
         archive_member(add_member(first_name="Eve").id)
@@ -111,3 +117,20 @@ class LoadDemoTest(TestCase):
         call_command("load_demo")
 
         self.assertEqual((Member.objects.count(), Tip.objects.count()), (1, 0))
+
+
+class CreateManagerTest(TestCase):
+    @override_settings(MANAGER_PASSWORD="first")
+    def test_uses_the_password(self):
+        call_command("create_manager")
+
+        self.assertTrue(User.objects.get().check_password("first"))
+
+    def test_restart_keeps_the_password(self):
+        # Once only: a later MANAGER_PASSWORD changes nothing.
+        with self.settings(MANAGER_PASSWORD="first"):
+            call_command("create_manager")
+        with self.settings(MANAGER_PASSWORD="other"):
+            call_command("create_manager")
+
+        self.assertTrue(User.objects.get().check_password("first"))

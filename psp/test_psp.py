@@ -29,6 +29,7 @@ from server import (
     parse_payment,
     parse_payout,
     read_rate,
+    read_secret,
 )
 from store import PENDING, Outcome, Payment, Store
 from tokens import TOKEN_PREFIX, TokenStore
@@ -429,3 +430,19 @@ class ReadRateTest(unittest.TestCase):
         for text in ["30%", "-0.1", "1.5", "nan", ""]:
             with self.subTest(text), self.assertRaises(ValueError):
                 read_rate({"RATE": text}, "RATE")
+
+
+class ReadSecretTest(unittest.TestCase):
+    def test_reads_it(self):
+        for demo in [{}, {"DEMO": "1"}]:
+            with self.subTest(demo):
+                self.assertEqual(read_secret({"KEY": "real"} | demo, "KEY", "demo"), "real")
+
+    def test_demo_fills_in(self):
+        self.assertEqual(read_secret({"DEMO": "1"}, "KEY", "demo"), "demo")
+
+    def test_refuses_missing(self):
+        # The demo value is in a public repo: never used unless asked for.
+        for env in [{}, {"KEY": ""}, {"DEMO": "0"}]:
+            with self.subTest(env), self.assertRaisesRegex(ValueError, "KEY is not set.*DEMO=1"):
+                read_secret(env, "KEY", "demo")

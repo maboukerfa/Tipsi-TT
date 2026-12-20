@@ -10,4 +10,4 @@ COPY . .
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1
 USER nobody
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py load_demo && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --no-control-socket"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py create_manager && python manage.py load_demo && exec gunicorn config.wsgi --bind 0.0.0.0:8000 --workers 2 --no-control-socket"]

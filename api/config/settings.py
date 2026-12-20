@@ -1,8 +1,27 @@
 import os
 from datetime import time
 
-# Defaults fit local development. compose.yaml sets the rest.
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "demo-only-secret-key")
+from django.core.exceptions import ImproperlyConfigured
+
+# DEMO=1: demo values fill in missing secrets, and load_demo adds sample data.
+DEMO = os.environ.get("DEMO") == "1"
+
+
+def _secret(name, demo_value):
+    """Never a silent default: the demo values are in a public repo."""
+    value = os.environ.get(name, "")
+    if value:
+        return value
+
+    if not DEMO:
+        raise ImproperlyConfigured(
+            f"{name} is not set. Put it in .env, or run the demo: DEMO=1 docker compose up"
+        )
+
+    return demo_value
+
+
+SECRET_KEY = _secret("DJANGO_SECRET_KEY", "demo-only-secret-key")
 DEBUG = os.environ.get("DJANGO_DEBUG") == "1"
 
 # "api" is the name Next.js uses when it forwards /api.
@@ -41,17 +60,20 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "pourboire",
         "USER": "pourboire",
-        "PASSWORD": os.environ.get("DB_PASSWORD", "pourboire"),
+        "PASSWORD": _secret("DB_PASSWORD", "pourboire"),
         "HOST": os.environ.get("DB_HOST", "localhost"),
         "PORT": os.environ.get("DB_PORT", "5433"),
     }
 }
 
 PSP_URL = os.environ.get("PSP_URL", "http://127.0.0.1:8001")
-PSP_WEBHOOK_SECRET = os.environ.get("PSP_WEBHOOK_SECRET", "demo-only-webhook-secret")
+PSP_WEBHOOK_SECRET = _secret("PSP_WEBHOOK_SECRET", "demo-only-webhook-secret")
 
 # Encrypts IBANs. Lost or changed, they can no longer be read.
-ENCRYPTION_KEY = os.environ.get("ENCRYPTION_KEY", "demo-only-encryption-key")
+ENCRYPTION_KEY = _secret("ENCRYPTION_KEY", "demo-only-encryption-key")
+
+# The manager account's, on first start only.
+MANAGER_PASSWORD = _secret("MANAGER_PASSWORD", "pourboire")
 
 # Locked by default. config/tests.py lists the public routes.
 REST_FRAMEWORK = {

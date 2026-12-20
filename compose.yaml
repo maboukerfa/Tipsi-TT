@@ -1,4 +1,8 @@
-# Values after ":-" are for the demo only. Override them in a .env file.
+# Secrets come from .env. Unset, they stop the app, unless the demo is asked for:
+#
+#   DEMO=1 docker compose up --build
+#
+# Then the apps use demo values, public in this repo, and load sample data.
 
 services:
   db:
@@ -6,7 +10,8 @@ services:
     environment:
       POSTGRES_DB: pourboire
       POSTGRES_USER: pourboire
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-pourboire}
+      # Postgres knows no DEMO: the demo password is filled in here.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-${DEMO:+pourboire}}
     volumes:
       - db-data:/var/lib/postgresql
     healthcheck:
@@ -21,14 +26,15 @@ services:
     environment: &api-environment
       DB_HOST: db
       DB_PORT: 5432
-      DB_PASSWORD: ${DB_PASSWORD:-pourboire}
-      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-demo-only-secret-key}
-      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-pourboire}
+      DEMO: ${DEMO:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:-}
       # "EVENING_START=" means no shifts: the whole day is shared at once.
       EVENING_START: ${EVENING_START-17:00}
       PSP_URL: http://psp:8001
-      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-demo-only-webhook-secret}
-      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-demo-only-encryption-key}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
     depends_on:
       db:
         condition: service_healthy
@@ -59,7 +65,8 @@ services:
     environment:
       WEBHOOK_URL: http://api:8000/api/webhooks/payments
       PAYOUT_WEBHOOK_URL: http://api:8000/api/webhooks/payouts
-      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-demo-only-webhook-secret}
+      DEMO: ${DEMO:-}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-}
       PSP_DB: /data/payments.sqlite3
       PSP_PAYOUT_DB: /data/payouts.sqlite3
       # Like a real provider: some webhooks lost, some sent twice. 0 turns it off.

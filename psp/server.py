@@ -99,6 +99,23 @@ def read_rate(env, name):
     return rate
 
 
+def read_secret(env, name, demo_value):
+    """The demo value only with DEMO=1: it is in a public repo.
+
+    Raises ValueError otherwise, so a forgotten secret stops the simulator.
+    """
+    value = env.get(name, "")
+    if value:
+        return value
+
+    if env.get("DEMO") != "1":
+        raise ValueError(
+            f"{name} is not set. Put it in .env, or run the demo: DEMO=1 docker compose up"
+        )
+
+    return demo_value
+
+
 def _parse_card(body):
     """The test card of a token request. Raises ValueError if it is not valid."""
     data = json.loads(body)
@@ -215,7 +232,7 @@ class TokenHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    secret = os.environ.get("PSP_WEBHOOK_SECRET", "demo-only-webhook-secret")
+    secret = read_secret(os.environ, "PSP_WEBHOOK_SECRET", "demo-only-webhook-secret")
     webhook_url = os.environ.get("WEBHOOK_URL", "http://127.0.0.1:8000/api/webhooks/payments")
     payout_webhook_url = os.environ.get(
         "PAYOUT_WEBHOOK_URL", "http://127.0.0.1:8000/api/webhooks/payouts"

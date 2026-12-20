@@ -5,7 +5,7 @@ Le client laisse un pourboire depuis son téléphone. Un prestataire de paiement
 ## Lancer
 
 ```sh
-docker compose up --build
+DEMO=1 docker compose up --build
 ```
 
 | Page | Adresse |
@@ -16,7 +16,18 @@ docker compose up --build
 - **Carte de test** : « Acceptée » ou « Refusée ». Le résultat arrive 2 à 5 s plus tard.
 - **Données de démo** : 90 jours, quatre personnes, deux équipes. L'IBAN de Chloé est refusé, David n'en a pas.
 - **Repartir de zéro** : `docker compose down -v`.
-- **Les valeurs de `compose.yaml`** ne servent qu'à la démo. Un fichier `.env` les remplace.
+
+### Sans `DEMO=1`
+
+`DEMO=1` remplit les secrets manquants avec des valeurs de démo, publiques dans ce dépôt, et charge les données de démo. Sans lui, pas de données de démo, et un secret absent arrête l'application au démarrage. Ils vont dans un fichier `.env` :
+
+| Variable | Rôle |
+|---|---|
+| `DJANGO_SECRET_KEY` | Signe les sessions |
+| `DB_PASSWORD` | Mot de passe de PostgreSQL |
+| `MANAGER_PASSWORD` | Mot de passe du compte `gerant`, créé au premier démarrage |
+| `PSP_WEBHOOK_SECRET` | Signe les webhooks (HMAC), partagé avec le simulateur |
+| `ENCRYPTION_KEY` | Chiffre les IBAN |
 
 ## Architecture
 
@@ -137,6 +148,6 @@ J'ai travaillé avec Claude Code, étape par étape : un plan, une étape à la 
 
 | | Tests | Lint |
 |---|---|---|
-| `api` | `docker compose run --rm api python manage.py test` | `uv run ruff check` |
+| `api` | `DEMO=1 docker compose run --rm api python manage.py test` | `uv run ruff check` |
 | `psp` | `uv run python -m unittest` | `uv run ruff check` |
 | `web` | `npm test` | `npm run lint` |
