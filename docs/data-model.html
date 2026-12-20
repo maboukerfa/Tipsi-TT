@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pourboire data model</title>
+<style>
+:root{
+  /* Light only, whatever the system theme: dark reads badly on a shared screen. */
+  color-scheme:light;
+  /* Neutral greys: blue tables and keys must not sit on a blue background. */
+  --bg:light-dark(#f3f4f6,#141414);
+  --panel:light-dark(#ffffff,#1e1e1e);
+  --ink:light-dark(#111111,#f2f2f2);
+  --dim:light-dark(#555555,#b0b0b0);
+  --line:light-dark(#d0d0d0,#3c3c3c);
+  --box:light-dark(#ffffff,#242424);
+  --row:light-dark(#f4f4f4,#2d2d2d);
+  --region:light-dark(#e8e8e8,#1a1a1a);
+  --api:#3b4fd8;
+  --key:light-dark(#3b4fd8,#a3b2ff);
+  --psp:#178a8f;
+  --fk:light-dark(#111111,#f2f2f2);
+  --val:#e8452c;
+  --http:light-dark(#178a8f,#4fc1c6);
+  --hit:light-dark(#fff0a0,#5e5520);
+  --payin:#3b4fd8;
+  --payout:#d9a800;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0;font-weight:750}
+.tools{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.tools:last-child{margin-left:auto}
+input[type=search]{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:230px}
+#count{color:var(--dim);font-size:13px;min-width:70px}
+label.chk{display:inline-flex;gap:7px;align-items:center;cursor:pointer;user-select:none}
+label.chk svg{width:28px;height:12px}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--api)}
+:focus-visible{outline:2px solid var(--api);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 390px;min-height:0}
+#cv{width:100%;height:100%;display:block;cursor:grab;touch-action:none;user-select:none}
+#cv.pan{cursor:grabbing}
+aside{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 20px 28px}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 42%}aside{border-left:0;border-top:1px solid var(--line)}}
+main.nopanel{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+main.nopanel aside{display:none}
+
+/* Canvas */
+.region rect{fill:var(--region);stroke:var(--line);stroke-dasharray:4 4}
+.region text{fill:var(--dim);font-size:13px;font-weight:650}
+.band rect{fill-opacity:.13;stroke-opacity:.7;stroke-width:1.5}
+.band.payin rect{fill:var(--payin);stroke:var(--payin)}
+.band.payout rect{fill:var(--payout);stroke:var(--payout)}
+.band text{font-size:13px;font-weight:750}
+.band.payin text{fill:light-dark(#2f3fb8,#a3b2ff)}
+.band.payout text{fill:light-dark(#7d6200,#f7e463)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.sw.payin{background:color-mix(in srgb,var(--payin) 30%,transparent);border:1.5px solid var(--payin)}
+.sw.payout{background:color-mix(in srgb,var(--payout) 30%,transparent);border:1.5px solid var(--payout)}
+.ent{cursor:pointer}
+.ent .body{fill:var(--box);stroke:var(--line);stroke-width:1.2}
+.ent .head{fill:var(--api)}
+.ent.psp .head{fill:var(--psp)}
+.ent .title{fill:#fff;font-weight:700;font-size:14px}
+.ent .tbl{fill:#fff;opacity:.85;font:11px ui-monospace,Menlo,monospace}
+.ent.sel .body{stroke:var(--api);stroke-width:3}
+.ent.psp.sel .body{stroke:var(--psp)}
+.row rect{fill:transparent}
+.rows .row:nth-child(even) rect{fill:var(--row)}
+.row.hit rect{fill:var(--hit)}
+.row .k{fill:var(--key);font-size:10px;font-weight:800}
+.psp .row .k{fill:var(--psp)}
+.row .n{fill:var(--ink);font:12.5px ui-monospace,Menlo,monospace}
+.row .t{fill:var(--dim);font-size:11.5px}
+.edge{color:var(--fk)}
+.edge.value{color:var(--val)}
+.edge.http{color:var(--http)}
+.edge .l,.edge .m{fill:none;stroke:currentColor;stroke-width:1.6}
+.edge.value .l{stroke-dasharray:7 5}
+.edge.http .l{stroke-dasharray:2 5;stroke-linecap:round;stroke-width:2}
+.edge .o{fill:var(--box);stroke:currentColor;stroke-width:1.6}
+.edge .hb{fill:none;stroke:transparent;stroke-width:16;cursor:pointer}
+.edge text{fill:currentColor;font-size:12px;font-weight:650;paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round;pointer-events:none}
+.edge.on .l,.edge.on .m{stroke-width:2.8}
+.focus .ent:not(.on),.focus .edge:not(.on){opacity:.14}
+.ent,.edge{transition:opacity .15s}
+.hide{display:none}
+@media(prefers-reduced-motion:reduce){.ent,.edge{transition:none}}
+
+/* Panel */
+aside h2{font-size:24px;line-height:1.1;margin:2px 0 6px}
+aside h3{font-size:14px;margin:20px 0 6px;color:var(--dim);font-weight:650}
+aside p{margin:.45em 0}
+aside ul{margin:0;padding-left:18px}
+aside li{margin:.3em 0}
+.sys{color:var(--dim);font-size:13px;font-weight:650;margin:0}
+code{font:13px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th{text-align:left;color:var(--dim);font-weight:600;font-size:12.5px;border-bottom:1px solid var(--line);padding:4px 6px}
+td{border-bottom:1px solid var(--line);padding:5px 6px;vertical-align:top}
+td small{display:block;color:var(--dim);font-size:12.5px;line-height:1.35}
+td.k{font-weight:800;font-size:11px;color:var(--key);white-space:nowrap}
+.go{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;line-height:1.35}
+.go small{color:var(--dim)}
+.states{font:13px ui-monospace,Menlo,monospace;background:var(--bg);border-radius:8px;padding:10px 12px;white-space:pre;overflow-x:auto;margin:8px 0}
+.lg{display:grid;grid-template-columns:64px 1fr;gap:6px 12px;align-items:center}
+.lg svg{width:64px;height:24px}
+.tip{color:var(--dim);font-size:13.5px}
+/* Views */
+[hidden]{display:none!important}
+.xlink{font-size:14px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.xlink:hover{border-color:var(--api)}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tabs button{border:0;border-radius:0;background:transparent;padding:7px 14px}
+.tabs button[aria-pressed=true]{background:var(--api);color:#fff}
+body.flowing .m-only{display:none}
+
+/* Payout flow */
+#flow{overflow:auto}
+.fw{max-width:1000px;margin:0 auto;padding:28px max(4vw,16px) 72px}
+.fh{font-size:28px;line-height:1.1;margin:0 0 8px}
+.lead{font-size:17px;max-width:70ch;margin:0 0 6px}
+.entry{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;justify-content:center;margin:26px 0 0}
+.entry span,.fn{color:var(--dim);font-size:13px}
+.txn{border:1.5px dashed var(--payout);border-radius:16px;padding:16px clamp(12px,2.5vw,24px) 22px;margin-top:10px}
+.txn-l{margin:0 0 14px;color:var(--dim);font-size:14px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.step h3{display:flex;align-items:center;gap:10px;font-size:17px;margin:0 0 6px}
+.step h3 i{font-style:normal;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--api);color:#fff;font-size:13px;font-weight:800;flex:none}
+.step p{margin:.35em 0}
+.step pre{background:var(--bg);border-radius:8px;padding:8px 10px;font:12.5px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.step .out{font:12.5px ui-monospace,Menlo,monospace;color:var(--http)}
+.step ul{margin:.3em 0;padding-left:20px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12.5px;padding:3px 10px;border-radius:999px}
+.gate{border-color:var(--val);background:color-mix(in srgb,var(--val) 8%,var(--panel))}
+.gate h3 i{background:var(--val)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.down{width:2px;height:22px;background:var(--dim);margin:4px auto 10px;position:relative}
+.down::after{content:"";position:absolute;left:-4px;bottom:-6px;border:5px solid transparent;border-top:6px solid var(--dim);border-bottom:0}
+.merge{display:block;width:100%;height:28px;margin:4px 0 10px}
+.merge path{fill:none;stroke:var(--dim);stroke-width:2;vector-effect:non-scaling-stroke}
+@media(max-width:640px){.merge{display:none}}
+.ex-sec{margin-top:52px}
+table.ex td{vertical-align:middle}
+table.ex small{display:block;color:var(--dim);font-size:12.5px}
+table.ex input[type=text]{width:10em;font:14px ui-monospace,Menlo,monospace;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}
+table.ex input.bad{border-color:var(--val);color:var(--val)}
+.who label{display:inline-flex;gap:5px;align-items:center;margin-right:12px;white-space:nowrap;cursor:pointer}
+.sh{display:inline-block;padding:1px 9px;border-radius:999px;background:var(--row);margin:2px 4px 2px 0;font-size:13px;white-space:nowrap}
+.sh b{color:var(--payout);font-size:11px;margin-left:3px}
+.warn{color:var(--val);font-weight:600}
+.status{margin:18px 0 10px;padding:12px 14px;border-radius:10px;font-weight:600}
+.status.ok{background:color-mix(in srgb,var(--http) 14%,transparent);border:1px solid var(--http)}
+.status.ko{background:color-mix(in srgb,var(--val) 12%,transparent);border:1px solid var(--val)}
+.ex-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pourboire data model</h1>
+  <nav class="tabs" aria-label="View"><button type="button" id="v-model" aria-pressed="true">Data model</button><button type="button" id="v-flow" aria-pressed="false">Payout flow</button></nav>
+  <a class="xlink" href="money-flow.html">Money flow, step by step →</a>
+  <div class="tools m-only">
+    <input type="search" id="q" placeholder="Find a column: iban, reference…" aria-label="Find a column">
+    <span id="count"></span>
+  </div>
+  <div class="tools m-only">
+    <label class="chk"><input type="checkbox" id="f-fk" checked><svg viewBox="0 0 28 12" class="edge fk"><path class="l" d="M0 6H28"/></svg>Foreign key</label>
+    <label class="chk"><input type="checkbox" id="f-value" checked><svg viewBox="0 0 28 12" class="edge value"><path class="l" d="M0 6H28"/></svg>Same value</label>
+    <label class="chk"><input type="checkbox" id="f-http" checked><svg viewBox="0 0 28 12" class="edge http"><path class="l" d="M1 6H28"/></svg>Over HTTP</label>
+    <label class="chk"><input type="checkbox" id="f-psp" checked>Simulator</label>
+  </div>
+  <div class="tools m-only">
+    <button type="button" id="b-out" aria-label="Zoom out">−</button>
+    <button type="button" id="b-in" aria-label="Zoom in">+</button>
+    <button type="button" id="b-fit">Fit</button>
+    <button type="button" id="b-reset">Reset layout</button>
+    <button type="button" id="b-panel" aria-pressed="true" title="P">Hide panel</button>
+  </div>
+</header>
+
+<main id="model">
+  <svg id="cv" role="img" aria-label="Entity-relationship diagram of the API and the payment simulator">
+    <g id="vp"><g id="regions"></g><g id="edges"></g><g id="nodes"></g></g>
+  </svg>
+  <aside id="panel" aria-live="polite"></aside>
+</main>
+
+<section id="flow" hidden>
+  <div class="fw">
+    <h2 class="fh">How a month's payouts are computed</h2>
+    <p class="lead">Tips are split <b>per shift</b>, among the people present on it, then summed per member. Never one split of the whole month: people do not work the same shifts.</p>
+    <p class="tip">Until the month is closed, steps 1–4 run on each visit to show an estimate (<code>month_payouts</code>). Nothing is saved.</p>
+
+    <div class="entry"><code>pay_month(month)</code><span>api/payouts/services.py · the manager's “Pay” button · safe to call again</span></div>
+    <div class="down"></div>
+
+    <div class="txn">
+      <p class="txn-l"><code>_close(month)</code> · one transaction: any failure rolls everything back, the close included</p>
+
+      <article class="step">
+        <h3><i>0</i>Lock the month</h3>
+        <p>Insert the <code>ClosedMonth</code> row first, so a second click waits here, then finds the saved amounts. Already closed: stop, nothing is recomputed.</p>
+        <p class="fn"><code>close_month</code> · api/team/services.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="CLOSED_MONTH">ClosedMonth</button></div>
+      </article>
+      <div class="down"></div>
+
+      <div class="two">
+        <article class="step">
+          <h3><i>1</i>Pot per shift</h3>
+          <p>Sum the month's confirmed tips by <code>(day, shift)</code>, in one <code>GROUP BY</code>.</p>
+          <pre>Tip.objects.filter(status=CONFIRMED, day__range=(first, last))
+   .values_list("day", "shift").annotate(Sum("amount_cents"))</pre>
+          <p class="out">→ {(day, shift): cents}</p>
+          <p class="fn"><code>shift_pots</code> · api/tips/services.py</p>
+          <div class="chips"><button type="button" class="chip" data-ent="TIP">Tip</button></div>
+        </article>
+        <article class="step">
+          <h3><i>2</i>Who was there</h3>
+          <p>Group the month's attendances by <code>(day, shift)</code>. Days after today are planned, not worked: left out.</p>
+          <pre>Attendance.objects.filter(day__range=(first, min(last, today())))</pre>
+          <p class="out">→ {(day, shift): [member ids]}</p>
+          <p class="fn"><code>_present_by_shift</code> · api/team/stats.py</p>
+          <div class="chips"><button type="button" class="chip" data-ent="ATTENDANCE">Attendance</button></div>
+        </article>
+      </div>
+      <svg class="merge" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0L100 28M150 0L100 28"/></svg>
+
+      <article class="step">
+        <h3><i>3</i>Split each shift</h3>
+        <p>Equal shares, to the cent: €10.00 between 3 gives 334, 333, 333. Leftover cents go one per person, starting at a member that changes every day, so nobody is always favoured.</p>
+        <pre>base, leftover = divmod(pot_cents, count)
+first = day.toordinal() % count   # position in the sorted member ids</pre>
+        <p class="out">→ {member_id: cents} for one shift</p>
+        <p class="fn"><code>split_pot</code> · api/team/split.py</p>
+      </article>
+      <div class="down"></div>
+
+      <article class="step">
+        <h3><i>4</i>Sum per member</h3>
+        <p>Add each person's shares over every <code>(day, shift)</code> of the month, and count the shifts they worked. A shift with tips and nobody present leaves its pot unallocated.</p>
+        <p class="out">→ pot_cents, unallocated_cents, members[share_cents]</p>
+        <p class="fn"><code>month_total → _total</code> · api/team/stats.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="MEMBER">Member</button></div>
+      </article>
+      <div class="down"></div>
+
+      <article class="step gate">
+        <h3><i>!</i>Checks</h3>
+        <p>Any of these raises <code>MonthNotPayable</code>: the transaction rolls back, the lock of step 0 included, and the API answers <code>409</code> with the reason. The web shows only a generic “Action impossible. Réessayez.”</p>
+        <ul>
+          <li>The month is over.</li>
+          <li>No tip of the month is <code>PENDING</code>: confirmed after the close, it would be in no payout.</li>
+          <li>The pot is not zero.</li>
+          <li><code>unallocated_cents == 0</code>: every shift with tips has someone present.</li>
+        </ul>
+      </article>
+      <div class="down"></div>
+
+      <article class="step">
+        <h3><i>5</i>Save the payouts</h3>
+        <p>One <code>Payout</code> per member whose share is above zero, status <code>DUE</code>, in one <code>bulk_create</code>. The amount never changes after this.</p>
+        <p class="fn"><code>_owed</code> · api/payouts/services.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="PAYOUT">Payout</button></div>
+      </article>
+      <div class="down"></div>
+
+      <article class="step">
+        <h3><i>6</i>Link the tips</h3>
+        <p>Read the confirmed tips again. If they no longer add up to the pot, a webhook confirmed one in between: raise, roll back, the manager retries. Then link each tip to the payout of every member present on its shift.</p>
+        <p class="out">→ payout_tips rows = Σ over tips of the people on its shift</p>
+        <p class="fn"><code>_link_tips</code> · api/payouts/services.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="PAYOUT_TIPS">Payout ↔ Tip</button><button type="button" class="chip" data-ent="TIP">Tip</button></div>
+      </article>
+    </div>
+    <div class="down"></div>
+
+    <div class="two">
+      <article class="step">
+        <h3><i>7</i>Send each unpaid payout</h3>
+        <p>Outside the transaction: the webhook must find the payout. No IBAN: skipped, the others still go. <code>Payout.objects.start()</code> moves DUE or REFUSED to PENDING with a new reference in one <code>UPDATE</code>, then <code>POST /payouts</code>. Already PENDING: same reference again, so the provider pays once.</p>
+        <p class="fn"><code>_send</code> · api/payouts/services.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="PAYOUT">Payout</button><button type="button" class="chip" data-ent="PSP_OUT">payouts.sqlite3</button></div>
+      </article>
+      <article class="step">
+        <h3><i>8</i>Settle by webhook</h3>
+        <p>The simulator posts CONFIRMED or REFUSED to <code>/api/webhooks/payouts</code>. Unknown reference or another amount: rejected. The first result wins; a replay changes nothing. REFUSED: the next <code>pay_month</code> tries again with a new reference.</p>
+        <p class="fn"><code>settle_payout</code> · api/payouts/services.py</p>
+        <div class="chips"><button type="button" class="chip" data-ent="PAYOUT">Payout</button></div>
+      </article>
+    </div>
+
+    <div class="ex-sec">
+      <h2 class="fh">Try it on a small month</h2>
+      <p class="lead">Example data: November 2026, three people. Type each shift's tips in euros, separated by <code>+</code>, and tick who was there. The split runs the same rule as <code>split_pot</code>, with the same days.</p>
+      <div class="scroll"><table class="ex" id="ex"><thead><tr><th>Shift</th><th>Tips (€)</th><th>Present</th><th>Pot</th><th>Split</th></tr></thead><tbody></tbody></table></div>
+      <div id="res"></div>
+      <div class="ex-bar"><button type="button" id="ex-reset">Reset example</button><span class="tip">+1 marks who got a leftover cent.</span></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+  // Geometry of a table box, in canvas units.
+  const W = 250, HEAD = 36, ROW = 24, PAD = 6;
+  const LOOP = 28, GAP = 40, SNAP = 10, REGION_PAD = 36;
+  const ZOOM_MIN = 0.2, ZOOM_MAX = 3, DRAG_PX = 3;
+  const STORE = "pourboire-er-layout-v5";
+
+  // How the panel reacts when something is selected.
+  const Reveal = { STAY: "stay", CENTER: "center" };
+
+  const SYSTEMS = {
+    api: { name: "API · PostgreSQL", region: "API · PostgreSQL" },
+    psp: { name: "Simulator · SQLite", region: "Simulator · SQLite · HTTP only" },
+  };
+
+  const KINDS = {
+    fk: "Foreign key",
+    value: "Same value, no foreign key",
+    http: "Over HTTP, separate databases",
+  };
+
+  // Money in and money out, each drawn as a tinted band behind its tables.
+  const FLOWS = {
+    payin: { name: "Pay-in", band: "Pay-in · money in" },
+    payout: { name: "Payout", band: "Payout · money out" },
+  };
+  const BAND_PAD = 18, BAND_LABEL = 22;
+  const REGION_LABEL = 30;  // keeps the system's name above the bands
+
+  const CARDS = { one: "exactly one", zeroOne: "zero or one", many: "zero or many" };
+
+  // Fields: [column, type, keys, note]
+  const ENTITIES = [
+    {
+      id: "TEAM", name: "Team", table: "team_team", sys: "api", file: "api/team/models.py", x: 40, y: 40,
+      note: "“Serveurs”, “Cuisine”… Sorts people on screen; never changes a share.",
+      rules: ["UNIQUE (name)"],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["name", "varchar(80)", "UK", ""],
+      ],
+    },
+    {
+      id: "MEMBER", name: "Member", table: "team_member", sys: "api", file: "api/team/models.py", x: 40, y: 200,
+      note: "Archived, never deleted: past days keep their shares.",
+      rules: ["Ordered by first_name, last_name, id (Django Meta, not the database)"],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["first_name", "varchar(80)", "", ""],
+        ["last_name", "varchar(80)", "", ""],
+        ["email", "varchar(254)", "", "Blank allowed."],
+        ["start_date", "date", "", "Nullable."],
+        ["team_id", "bigint", "FK", "Nullable. on_delete=SET_NULL."],
+        ["iban", "text", "", "Where the share is paid, encrypted (Fernet). Blank = cannot be paid yet, stored blank."],
+        ["archived_on", "date", "", "Last day the person can be planned. Null = still in the team."],
+      ],
+    },
+    {
+      id: "ATTENDANCE", name: "Attendance", table: "team_attendance", sys: "api", file: "api/team/models.py", x: 450, y: 40,
+      note: "One row = this person is on that shift, so shares its tips.",
+      rules: [
+        "UNIQUE (day, shift, member_id) · present_once_a_shift",
+        "CHECK shift IN (MORNING, EVENING) · attendance_shift_known",
+        "Frozen once the month is closed (checked in team/services.py)",
+      ],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["member_id", "bigint", "FK UK", "on_delete=PROTECT."],
+        ["day", "date", "UK", "Business day."],
+        ["shift", "varchar(10)", "UK", "MORNING | EVENING"],
+      ],
+    },
+    {
+      id: "CLOSED_MONTH", name: "ClosedMonth", table: "team_closedmonth", sys: "api", file: "api/team/models.py", x: 40, y: 500,
+      note: "The team was paid for this month, so its planning no longer changes.",
+      rules: ["UNIQUE (first_day)", "A row means closed; get_or_create makes a second close a no-op"],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["first_day", "date", "UK", "First day of the closed month."],
+      ],
+    },
+    {
+      id: "TIP", name: "Tip", table: "tips_tip", sys: "api", flow: "payin", file: "api/tips/models.py", x: 860, y: 40,
+      note: "Money in. The server makes the id. The browser's Idempotency-Key makes a double click one tip.",
+      states: "PENDING ──▶ CONFIRMED\n   └─────▶ REFUSED",
+      rules: [
+        "CHECK 100 ≤ amount_cents ≤ 50 000 · tip_amount_in_range",
+        "CHECK shift IN (MORNING, EVENING) · tip_shift_known",
+        "UNIQUE (idempotency_key): same key and amount, same tip. Another amount: 409",
+        "Settled once: one UPDATE … WHERE status = 'PENDING'. Two webhooks cannot both win.",
+        "Refused by the reconciler only if not sent for a minute: one UPDATE … WHERE status = 'PENDING' AND requested_at < cutoff. A retry at that moment wins.",
+      ],
+      fields: [
+        ["id", "uuid", "PK", "Made by the server (uuid4). Sent to the simulator as the payment reference."],
+        ["idempotency_key", "uuid", "UK", "Sent by the browser in the Idempotency-Key header. Same key, same tip."],
+        ["amount_cents", "integer", "", "€1 to €500, in cents."],
+        ["status", "varchar(10)", "", "PENDING | CONFIRMED | REFUSED. Default PENDING."],
+        ["day", "date", "IX", "Business day: changes at 05:00 Paris time. Set once, from created_at."],
+        ["shift", "varchar(10)", "", "MORNING | EVENING. Set once, from created_at."],
+        ["created_at", "timestamptz", "", ""],
+        ["settled_at", "timestamptz", "", "Null until the webhook."],
+        ["requested_at", "timestamptz", "", "Last sent to the provider. Moved at each retry, while PENDING."],
+      ],
+    },
+    {
+      id: "TIP_EVENT", name: "TipEvent", table: "tips_tipevent", sys: "api", flow: "payin", file: "api/tips/models.py", x: 1270, y: 130,
+      note: "What happened to one tip: each payment call, webhook, duplicate and reconciliation. The manager's timeline.",
+      rules: [
+        "Append-only: rows are inserted, never updated",
+        "INDEX (tip_id, at): one tip's timeline, oldest first",
+        "CHECK kind IN (…) · tip_event_kind_known",
+        "Written by request_tip, settle_tip and the reconciler",
+        "Inserted in the transaction of the change it records: both commit, or neither",
+        "Decides nothing: the status UPDATE … WHERE status = 'PENDING' still settles the tip. A duplicate is recorded, not stopped here.",
+      ],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["tip_id", "uuid", "FK IX", "on_delete=CASCADE."],
+        ["kind", "varchar(12)", "", "REQUESTED | UNREACHABLE | WEBHOOK | DUPLICATE | CONFLICT | RECONCILED | UNKNOWN"],
+        ["outcome", "varchar(10)", "", "CONFIRMED | REFUSED. Blank when the event carries none."],
+        ["at", "timestamptz", "IX", ""],
+      ],
+    },
+    {
+      id: "RECEIVED_EVENT", name: "ReceivedEvent", table: "tips_receivedevent", sys: "api", file: "api/tips/models.py", x: 1270, y: 720,
+      note: "Provider events already applied, for tips and payouts. A webhook whose event_id is here is skipped.",
+      rules: [
+        "PRIMARY KEY (id): the same event at the same moment waits on the key, then sees it",
+        "Inserted in the settle's transaction: a failed settle keeps no ID, so the provider's retry gets through",
+        "The status UPDATE stays the guard: the reconciler's results carry no event ID",
+      ],
+      fields: [
+        ["id", "uuid", "PK", "The webhook's event_id. The same at every delivery of one result."],
+        ["received_at", "timestamptz", "", ""],
+      ],
+    },
+    {
+      id: "PAYOUT", name: "Payout", table: "payouts_payout", sys: "api", flow: "payout", file: "api/payouts/models.py", x: 450, y: 340,
+      note: "Money out. What one person is paid for one month. The amount never changes.",
+      states: "DUE ──▶ PENDING ──▶ CONFIRMED\n          ▲   │\n try again│   ▼\n          REFUSED",
+      rules: [
+        "UNIQUE (month, member_id) · paid_once_a_month",
+        "CHECK amount_cents > 0 · payout_not_empty",
+        "UNIQUE (reference)",
+        "Started once: one UPDATE … WHERE status IN ('DUE', 'REFUSED'). Two clicks cannot both send it.",
+        "Saved only once the month is closed",
+      ],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["month", "date", "UK", "First day of the month."],
+        ["member_id", "bigint", "FK UK", "on_delete=PROTECT."],
+        ["amount_cents", "integer", "", "Never changes."],
+        ["status", "varchar(10)", "", "DUE | PENDING | CONFIRMED | REFUSED. Default DUE."],
+        ["iban", "text", "", "Account used when sent, encrypted like the member's. The member may change bank later."],
+        ["reference", "uuid", "UK", "The provider's id. New at each try: a refusal is final there."],
+        ["created_at", "timestamptz", "", ""],
+        ["settled_at", "timestamptz", "", "Null until the webhook."],
+      ],
+    },
+    {
+      id: "PAYOUT_TIPS", name: "Payout ↔ Tip", table: "payouts_payout_tips", sys: "api", flow: "payout", file: "api/payouts/models.py", x: 860, y: 370,
+      note: "Django's join table for Payout.tips. A tip is in several payouts: one for each person on its shift.",
+      rules: ["UNIQUE (payout_id, tip_id)", "Rows go when their payout or tip is deleted (Django CASCADE)"],
+      fields: [
+        ["id", "bigint", "PK", ""],
+        ["payout_id", "bigint", "FK UK", ""],
+        ["tip_id", "uuid", "FK UK", ""],
+      ],
+    },
+    {
+      id: "PSP_IN", name: "payment", table: "payments.sqlite3", sys: "psp", flow: "payin", file: "psp/store.py", x: 1710, y: 40,
+      note: "Money in. A delivery loop posts a signed webhook to the API until it lands.",
+      rules: [
+        "PRIMARY KEY (reference) + INSERT OR IGNORE: the first request wins, nobody pays twice",
+        "Webhook failed: attempts + 1 and a later due_at, up to a maximum",
+        "Outcome comes from the test card behind the token",
+        "Same file: token (token PK, card, created_at), made by POST :8011/tokens. psp/tokens.py",
+      ],
+      fields: [
+        ["reference", "text", "PK", "The tip id."],
+        ["amount_cents", "integer", "", ""],
+        ["outcome", "text", "", "CONFIRMED | REFUSED, decided when the request arrives."],
+        ["due_at", "integer", "", "Next webhook attempt, in ms."],
+        ["attempts", "integer", "", "Default 0."],
+        ["delivered_at", "integer", "", "In ms. Null = webhook not delivered yet."],
+      ],
+    },
+    {
+      id: "PSP_OUT", name: "payment", table: "payouts.sqlite3", sys: "psp", flow: "payout", file: "psp/store.py", x: 1710, y: 500,
+      note: "Money out. Same schema, another file, so a payment and a payout never share a reference.",
+      rules: [
+        "PRIMARY KEY (reference) + INSERT OR IGNORE",
+        "Outcome: REFUSED for one test IBAN, CONFIRMED for any other",
+      ],
+      fields: [
+        ["reference", "text", "PK", "A payout reference: one row per try."],
+        ["amount_cents", "integer", "", ""],
+        ["outcome", "text", "", "CONFIRMED | REFUSED, decided when the request arrives."],
+        ["due_at", "integer", "", "Next webhook attempt, in ms."],
+        ["attempts", "integer", "", "Default 0."],
+        ["delivered_at", "integer", "", "In ms. Null = webhook not delivered yet."],
+      ],
+    },
+  ];
+
+  // a/b: tables, af/bf: anchor columns, ac/bc: how many of each side.
+  const RELATIONS = [
+    { id: "r1", a: "TEAM", af: "id", ac: "zeroOne", b: "MEMBER", bf: "team_id", bc: "many", kind: "fk", label: "sorts", loop: "left",
+      note: "on_delete=SET_NULL: deleting a team keeps its people, without a team." },
+    { id: "r2", a: "MEMBER", af: "id", ac: "one", b: "ATTENDANCE", bf: "member_id", bc: "many", kind: "fk", label: "is on",
+      note: "on_delete=PROTECT: a member with attendances cannot be deleted. Archive instead." },
+    { id: "r3", a: "MEMBER", af: "id", ac: "one", b: "PAYOUT", bf: "member_id", bc: "many", kind: "fk", label: "is paid",
+      note: "on_delete=PROTECT. One payout per member and month at most (paid_once_a_month)." },
+    { id: "r4", a: "PAYOUT", af: "id", ac: "one", b: "PAYOUT_TIPS", bf: "payout_id", bc: "many", kind: "fk", label: "covers",
+      note: "The tips of the shifts this person worked that month." },
+    { id: "r5", a: "TIP", af: "id", ac: "one", b: "PAYOUT_TIPS", bf: "tip_id", bc: "many", kind: "fk", label: "is shared in", loop: "right",
+      note: "A tip is in several payouts: one for each person on its shift." },
+    { id: "r6", a: "TIP", af: "day", ac: "many", b: "ATTENDANCE", bf: "day", bc: "many", kind: "value", label: "same day + shift",
+      note: "No foreign key. A tip goes to the members with an attendance on its (day, shift). payouts/services.py matches them when it records each payout's tips." },
+    { id: "r7", a: "CLOSED_MONTH", af: "first_day", ac: "one", b: "PAYOUT", bf: "month", bc: "many", kind: "value", label: "first_day = month", lane: 16,
+      note: "No foreign key. Payouts are saved only once their month is closed; until then they are an estimate, computed on the fly." },
+    { id: "r8", a: "TIP", af: "id", ac: "one", b: "PSP_IN", bf: "reference", bc: "zeroOne", kind: "http", label: "POST /payments",
+      note: "The tip id is the payment reference. A retry sends it again; INSERT OR IGNORE keeps one payment. The outcome comes back by signed webhook to /api/webhooks/payments." },
+    { id: "r9", a: "PAYOUT", af: "reference", ac: "one", b: "PSP_OUT", bf: "reference", bc: "many", kind: "http", label: "POST /payouts",
+      note: "A new reference at each try, because a refusal is final at the provider. The API keeps only the latest. The outcome comes back by signed webhook to /api/webhooks/payouts." },
+    { id: "r10", a: "TIP", af: "id", ac: "one", b: "TIP_EVENT", bf: "tip_id", bc: "many", kind: "fk", label: "is logged in",
+      note: "on_delete=CASCADE: a tip's history goes with it." },
+  ];
+
+  const byId = Object.fromEntries(ENTITIES.map((e) => [e.id, e]));
+  const relById = Object.fromEntries(RELATIONS.map((r) => [r.id, r]));
+  const HOME = Object.fromEntries(ENTITIES.map((e) => [e.id, [e.x, e.y]]));
+
+  const $ = (id) => document.getElementById(id);
+  const svg = $("cv"), vp = $("vp"), panel = $("panel"), q = $("q");
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+  const state = { sel: null, hover: null, view: { x: 0, y: 0, k: 1 } };
+
+
+  // ---- Layout -----------------------------------------------------------
+
+  const height = (e) => HEAD + e.fields.length * ROW + PAD;
+
+  // Vertical centre of a column's row; the header if the column is unknown.
+  const rowY = (e, col) => {
+    const i = e.fields.findIndex((f) => f[0] === col);
+    if (i < 0) {
+      return e.y + HEAD / 2;
+    }
+    return e.y + HEAD + i * ROW + ROW / 2;
+  };
+
+  const shown = (e) => !(e.sys === "psp" && !$("f-psp").checked);
+
+  const edgeShown = (r) => $("f-" + r.kind).checked && shown(byId[r.a]) && shown(byId[r.b]);
+
+  const load = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || "{}");
+      for (const e of ENTITIES) {
+        if (!saved[e.id]) {
+          continue;
+        }
+        [e.x, e.y] = saved[e.id];
+      }
+    } catch {}
+  };
+
+  const save = () => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(Object.fromEntries(ENTITIES.map((e) => [e.id, [e.x, e.y]]))));
+    } catch {}
+  };
+
+
+  // ---- Drawing ----------------------------------------------------------
+
+  const nodeSvg = (e) => {
+    const rows = e.fields.map(([n, t, k, note], i) =>
+      `<g class="row" data-f="${esc(n)}" transform="translate(0 ${HEAD + i * ROW})">` +
+      `<rect x="1" width="${W - 2}" height="${ROW}"/>` +
+      `<text class="k" x="10" y="16">${esc(k)}</text>` +
+      `<text class="n" x="52" y="16">${esc(n)}</text>` +
+      `<text class="t" x="${W - 10}" y="16" text-anchor="end">${esc(t)}</text>` +
+      (note ? `<title>${esc(note)}</title>` : "") +
+      `</g>`).join("");
+
+    return `<g class="ent ${e.sys}" data-id="${e.id}" tabindex="0" role="button" aria-label="${esc(e.name + ", " + e.table)}">` +
+      `<rect class="body" width="${W}" height="${height(e)}" rx="8"/>` +
+      `<path class="head" d="M0 ${HEAD}V8a8 8 0 0 1 8-8h${W - 16}a8 8 0 0 1 8 8v${HEAD - 8}z"/>` +
+      `<text class="title" x="12" y="23">${esc(e.name)}</text>` +
+      `<text class="tbl" x="${W - 12}" y="23" text-anchor="end">${esc(e.table)}</text>` +
+      `<g class="rows">${rows}</g></g>`;
+  };
+
+  const place = (e) => {
+    const g = $("nodes").querySelector(`[data-id="${e.id}"]`);
+    g.setAttribute("transform", `translate(${e.x} ${e.y})`);
+    g.classList.toggle("hide", !shown(e));
+  };
+
+  // Path between two anchor rows. Side by side: leave each box on the side
+  // that faces the other. Stacked: loop around one edge of the column.
+  //
+  //   [A]──┐            ┌──[A]
+  //        └──[B]       │
+  //                     └──[B]
+  const route = (r) => {
+    const A = byId[r.a], B = byId[r.b];
+    const ya = rowY(A, r.af), yb = rowY(B, r.bf);
+    const lane = r.lane || 0;
+
+    if (A.x + W + GAP <= B.x) {
+      const mx = (A.x + W + B.x) / 2 + lane;
+      return { d: `M${A.x + W} ${ya}H${mx}V${yb}H${B.x}`, a: [A.x + W, ya, 1], b: [B.x, yb, -1], out: 0 };
+    }
+
+    if (B.x + W + GAP <= A.x) {
+      const mx = (B.x + W + A.x) / 2 + lane;
+      return { d: `M${A.x} ${ya}H${mx}V${yb}H${B.x + W}`, a: [A.x, ya, -1], b: [B.x + W, yb, 1], out: 0 };
+    }
+
+    if (r.loop === "right") {
+      const lx = Math.max(A.x, B.x) + W + LOOP + lane;
+      return { d: `M${A.x + W} ${ya}H${lx}V${yb}H${B.x + W}`, a: [A.x + W, ya, 1], b: [B.x + W, yb, 1], out: 1 };
+    }
+
+    const lx = Math.min(A.x, B.x) - LOOP - lane;
+    return { d: `M${A.x} ${ya}H${lx}V${yb}H${B.x}`, a: [A.x, ya, -1], b: [B.x, yb, -1], out: -1 };
+  };
+
+  // Crow's-foot end at (x, y); dir points away from the box.
+  //   one: ─||   zeroOne: ─o|   many: ─o<
+  const marker = (x, y, dir, card) => {
+    const bar = (off) => `M${x + dir * off} ${y - 7}V${y + 7}`;
+    const ring = (off) => `M${x + dir * off - 5} ${y}a5 5 0 1 0 10 0a5 5 0 1 0 -10 0`;
+    const crow = `M${x + dir * 14} ${y}L${x} ${y - 7}M${x + dir * 14} ${y}L${x} ${y + 7}`;
+
+    if (card === "one") {
+      return { m: bar(8) + bar(14), o: "" };
+    }
+    if (card === "zeroOne") {
+      return { m: bar(8), o: ring(20) };
+    }
+    return { m: crow, o: ring(20) };
+  };
+
+  const drawEdges = () => {
+    const routes = {};
+    $("edges").innerHTML = RELATIONS.map((r) => {
+      const p = route(r);
+      routes[r.id] = p;
+      const ma = marker(...p.a, r.ac), mb = marker(...p.b, r.bc);
+      return `<g class="edge ${r.kind}${edgeShown(r) ? "" : " hide"}" data-id="${r.id}">` +
+        `<path class="hb" d="${p.d}"/><path class="l" d="${p.d}"/>` +
+        `<path class="m" d="${ma.m}${mb.m}"/><path class="o" d="${ma.o}${mb.o}"/>` +
+        `<text text-anchor="middle"></text><title>${esc(r.label)}</title></g>`;
+    }).join("");
+
+    // Label at the middle of each visible line. On a loop's vertical
+    // segment, put it outside the loop so it never covers a table.
+    for (const g of $("edges").querySelectorAll(".edge:not(.hide)")) {
+      const path = g.querySelector(".l");
+      const len = path.getTotalLength();
+      const pt = path.getPointAtLength(len / 2);
+      const next = path.getPointAtLength(Math.min(len, len / 2 + 2));
+      const vertical = Math.abs(next.y - pt.y) > Math.abs(next.x - pt.x);
+      const out = vertical ? routes[g.dataset.id].out : 0;
+
+      const t = g.querySelector("text");
+      t.setAttribute("x", pt.x + out * 8);
+      t.setAttribute("y", out ? pt.y + 4 : pt.y - 6);
+      t.setAttribute("text-anchor", ["end", "middle", "start"][out + 1]);
+      t.textContent = relById[g.dataset.id].label;
+    }
+  };
+
+  const bounds = (list) => {
+    const xs = list.flatMap((e) => [e.x, e.x + W]);
+    const ys = list.flatMap((e) => [e.y, e.y + height(e)]);
+    return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  };
+
+  const bandsSvg = () => Object.entries(FLOWS).map(([flow, f]) => {
+    const list = ENTITIES.filter((e) => e.flow === flow && shown(e));
+    if (!list.length) {
+      return "";
+    }
+    const b = bounds(list);
+    const x = b.x - BAND_PAD, y = b.y - BAND_PAD - BAND_LABEL;
+    return `<g class="band ${flow}"><rect x="${x}" y="${y}" width="${b.w + 2 * BAND_PAD}" height="${b.h + 2 * BAND_PAD + BAND_LABEL}" rx="12"/>` +
+      `<text x="${x + 12}" y="${y + 19}">${esc(f.band)}</text></g>`;
+  }).join("");
+
+  const drawRegions = () => {
+    $("regions").innerHTML = Object.entries(SYSTEMS).map(([sys, s]) => {
+      const list = ENTITIES.filter((e) => e.sys === sys && shown(e));
+      if (!list.length) {
+        return "";
+      }
+      const b = bounds(list);
+      const x = b.x - REGION_PAD, y = b.y - REGION_PAD - REGION_LABEL;
+      return `<g class="region"><rect x="${x}" y="${y}" width="${b.w + 2 * REGION_PAD}" height="${b.h + 2 * REGION_PAD + REGION_LABEL}" rx="14"/>` +
+        `<text x="${x + 14}" y="${y + 20}">${esc(s.region)}</text></g>`;
+    }).join("") + bandsSvg();
+  };
+
+  const redraw = () => {
+    ENTITIES.forEach(place);
+    drawRegions();
+    drawEdges();
+    paint();
+  };
+
+
+  // ---- View: pan and zoom -----------------------------------------------
+
+  const apply = () => {
+    const v = state.view;
+    vp.setAttribute("transform", `translate(${v.x} ${v.y}) scale(${v.k})`);
+  };
+
+  const zoomAt = (px, py, f) => {
+    const v = state.view;
+    const k = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, v.k * f));
+    v.x = px - (px - v.x) * (k / v.k);
+    v.y = py - (py - v.y) * (k / v.k);
+    v.k = k;
+    apply();
+  };
+
+  // Firefox reports 0 for an <svg>'s clientWidth: measure the box instead.
+  const size = () => svg.getBoundingClientRect();
+
+  const fit = () => {
+    const list = ENTITIES.filter(shown);
+    const b = bounds(list);
+    const m = REGION_PAD + 60;  // room for loops and their labels
+    const { width: cw, height: ch } = size();
+    if (!cw || !ch) {
+      return;
+    }
+    const k = Math.min(cw / (b.w + 2 * m), ch / (b.h + 2 * m), 1.3);
+    state.view = { k, x: (cw - b.w * k) / 2 - b.x * k, y: (ch - b.h * k) / 2 - b.y * k };
+    apply();
+  };
+
+  const center = (e) => {
+    const v = state.view;
+    v.x = size().width / 2 - (e.x + W / 2) * v.k;
+    v.y = size().height / 2 - (e.y + height(e) / 2) * v.k;
+    apply();
+  };
+
+
+  // ---- Highlight and panel ------------------------------------------------
+
+  // What lights up: the active table and its neighbours, or a line and its
+  // two ends, plus every column matching the search.
+  const paint = () => {
+    const id = state.sel || state.hover;
+    const on = new Set();
+    const rows = new Set();
+
+    const addRel = (r) => {
+      on.add(r.id).add(r.a).add(r.b);
+      rows.add(r.a + "." + r.af).add(r.b + "." + r.bf);
+    };
+
+    if (byId[id]) {
+      on.add(id);
+      RELATIONS.filter((r) => (r.a === id || r.b === id) && edgeShown(r)).forEach(addRel);
+    }
+    if (relById[id]) {
+      addRel(relById[id]);
+    }
+
+    const term = q.value.trim().toLowerCase();
+    let hits = 0;
+    if (term) {
+      for (const e of ENTITIES.filter(shown)) {
+        const tableHit = (e.name + " " + e.table).toLowerCase().includes(term);
+        for (const [n, t, , note] of e.fields) {
+          if (!(n + " " + t + " " + note).toLowerCase().includes(term)) {
+            continue;
+          }
+          rows.add(e.id + "." + n);
+          on.add(e.id);
+          hits++;
+        }
+        if (tableHit) {
+          on.add(e.id);
+        }
+      }
+    }
+    $("count").textContent = term ? `${hits} column${hits === 1 ? "" : "s"}` : "";
+
+    svg.classList.toggle("focus", Boolean(id || term));
+    for (const g of svg.querySelectorAll(".ent")) {
+      g.classList.toggle("on", on.has(g.dataset.id));
+      g.classList.toggle("sel", g.dataset.id === state.sel);
+      for (const row of g.querySelectorAll(".row")) {
+        row.classList.toggle("hit", rows.has(g.dataset.id + "." + row.dataset.f));
+      }
+    }
+    for (const g of svg.querySelectorAll(".edge")) {
+      g.classList.toggle("on", on.has(g.dataset.id));
+    }
+  };
+
+  const goButton = (id, title, sub) =>
+    `<button type="button" class="go" data-go="${id}">${esc(title)}<br><small>${esc(sub)}</small></button>`;
+
+  const relTitle = (r) => `${byId[r.a].name} → ${byId[r.b].name}`;
+
+  const legendRow = (cls, card, text) => {
+    const mk = card ? marker(4, 12, 1, card) : { m: "", o: "" };
+    return `<svg viewBox="0 0 64 24" class="edge ${cls}"><path class="l" d="M4 12H64"/><path class="m" d="${mk.m}"/><path class="o" d="${mk.o}"/></svg><span>${text}</span>`;
+  };
+
+  const overview = () => `
+    <p class="sys">Overview</p>
+    <h2>9 API tables, 2 simulator files</h2>
+    <p>The API keeps its data in PostgreSQL. The payment simulator keeps its own two SQLite files. The two share no table and talk only over HTTP.</p>
+    <h3>Lines</h3>
+    <div class="lg">
+      ${legendRow("fk", "", "Foreign key, enforced by the database")}
+      ${legendRow("value", "", "Same value, matched in code")}
+      ${legendRow("http", "", "Same reference, across HTTP")}
+    </div>
+    <h3>Ends</h3>
+    <div class="lg">
+      ${legendRow("fk", "one", "Exactly one")}
+      ${legendRow("fk", "zeroOne", "Zero or one")}
+      ${legendRow("fk", "many", "Zero or many")}
+    </div>
+    <h3>Bands</h3>
+    <p><span class="sw payin"></span>Pay-in: a guest's tip comes in</p>
+    <p><span class="sw payout"></span>Payout: each member is paid, once a month</p>
+    <h3>Keys</h3>
+    <p><b>PK</b> primary key · <b>FK</b> foreign key · <b>UK</b> part of a unique constraint · <b>IX</b> index</p>
+    <h3>Worth knowing</h3>
+    <ul>
+      <li><code>on_delete</code> rules (PROTECT, SET_NULL, CASCADE) run in Django, not in PostgreSQL.</li>
+      <li>Money is always integer cents.</li>
+      <li>Django names tables <code>&lt;app&gt;_&lt;model&gt;</code>. Auth and session tables are left out: no table here points to them.</li>
+    </ul>
+    <h3>Use</h3>
+    <p class="tip">Click a table or a line for details. Hover a column for its note. Drag tables to move them; the layout is remembered. Drag the background to pan, scroll to zoom. <b>F</b> fits, <b>P</b> hides this panel, <b>Esc</b> clears.</p>
+    <h3>Payouts</h3>
+    <button type="button" class="go" data-view="flow">How a month's payouts are computed<br><small>Payout flow, with an example to edit</small></button>
+    <h3>Relations</h3>
+    ${RELATIONS.map((r) => goButton(r.id, relTitle(r), r.label)).join("")}`;
+
+  const entityPanel = (e) => {
+    const rels = RELATIONS.filter((r) => r.a === e.id || r.b === e.id);
+    const cols = e.fields.map(([n, t, k, note]) =>
+      `<tr><td class="k">${esc(k)}</td><td><code>${esc(n)}</code>${note ? `<small>${esc(note)}</small>` : ""}</td><td>${esc(t)}</td></tr>`).join("");
+
+    return `
+      <p class="sys">${esc(SYSTEMS[e.sys].name)}${e.flow ? " · " + esc(FLOWS[e.flow].name) : ""}</p>
+      <h2>${esc(e.name)}</h2>
+      <p><code>${esc(e.table)}</code> · <code>${esc(e.file)}</code></p>
+      <p>${esc(e.note)}</p>
+      ${e.states ? `<h3>Status</h3><div class="states">${esc(e.states)}</div>` : ""}
+      <h3>Columns</h3>
+      <table><tr><th>Key</th><th>Column</th><th>Type</th></tr>${cols}</table>
+      <h3>Rules</h3>
+      <ul>${e.rules.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h3>Relations</h3>
+      ${rels.map((r) => goButton(r.id, relTitle(r), r.label + " · " + KINDS[r.kind])).join("")}`;
+  };
+
+  const relationPanel = (r) => {
+    const A = byId[r.a], B = byId[r.b];
+    return `
+      <p class="sys">${esc(KINDS[r.kind])}</p>
+      <h2>${esc(relTitle(r))}</h2>
+      <p><code>${esc(A.table)}.${esc(r.af)}</code> ↔ <code>${esc(B.table)}.${esc(r.bf)}</code></p>
+      <ul>
+        <li>${esc(B.name)} per ${esc(A.name)}: ${CARDS[r.bc]}</li>
+        <li>${esc(A.name)} per ${esc(B.name)}: ${CARDS[r.ac]}</li>
+      </ul>
+      <p>${esc(r.note)}</p>
+      <h3>Ends</h3>
+      ${goButton(A.id, A.name, A.table)}${goButton(B.id, B.name, B.table)}`;
+  };
+
+  const showPanel = () => {
+    const id = state.sel;
+    if (byId[id]) {
+      panel.innerHTML = entityPanel(byId[id]);
+      return;
+    }
+    if (relById[id]) {
+      panel.innerHTML = relationPanel(relById[id]);
+      return;
+    }
+    panel.innerHTML = overview();
+  };
+
+  const select = (id, reveal = Reveal.STAY) => {
+    state.sel = id;
+    paint();
+    showPanel();
+    panel.scrollTop = 0;
+
+    if (reveal === Reveal.CENTER && byId[id]) {
+      center(byId[id]);
+    }
+  };
+
+
+  // ---- Input --------------------------------------------------------------
+
+  let drag = null;
+
+  svg.addEventListener("pointerdown", (ev) => {
+    if (ev.button !== 0) {
+      return;
+    }
+    const ent = ev.target.closest(".ent");
+    const edge = ev.target.closest(".edge");
+    drag = { x: ev.clientX, y: ev.clientY, moved: false, ent: ent?.dataset.id, edge: edge?.dataset.id, vx: state.view.x, vy: state.view.y };
+    if (drag.ent) {
+      drag.ex = byId[drag.ent].x;
+      drag.ey = byId[drag.ent].y;
+    }
+    svg.setPointerCapture(ev.pointerId);
+    svg.classList.toggle("pan", !ent && !edge);
+  });
+
+  svg.addEventListener("pointermove", (ev) => {
+    if (!drag) {
+      return;
+    }
+    const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+    if (Math.hypot(dx, dy) > DRAG_PX) {
+      drag.moved = true;
+    }
+    if (!drag.moved || drag.edge) {
+      return;
+    }
+
+    // Move a table, snapped to a grid so rows line up.
+    if (drag.ent) {
+      const e = byId[drag.ent];
+      e.x = Math.round((drag.ex + dx / state.view.k) / SNAP) * SNAP;
+      e.y = Math.round((drag.ey + dy / state.view.k) / SNAP) * SNAP;
+      place(e);
+      drawRegions();
+      drawEdges();
+      paint();
+      return;
+    }
+
+    state.view.x = drag.vx + dx;
+    state.view.y = drag.vy + dy;
+    apply();
+  });
+
+  svg.addEventListener("pointerup", () => {
+    svg.classList.remove("pan");
+    if (!drag) {
+      return;
+    }
+    const d = drag;
+    drag = null;
+
+    if (d.moved && d.ent) {
+      save();
+      return;
+    }
+    if (d.moved) {
+      return;
+    }
+    select(d.ent || d.edge || null);
+  });
+
+  svg.addEventListener("pointercancel", () => {
+    drag = null;
+    svg.classList.remove("pan");
+  });
+
+  svg.addEventListener("pointerover", (ev) => {
+    if (drag) {
+      return;
+    }
+    const g = ev.target.closest(".ent,.edge");
+    const id = g ? g.dataset.id : null;
+    if (id === state.hover) {
+      return;
+    }
+    state.hover = id;
+    paint();
+  });
+
+  svg.addEventListener("pointerleave", () => {
+    state.hover = null;
+    paint();
+  });
+
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const box = svg.getBoundingClientRect();
+    zoomAt(ev.clientX - box.left, ev.clientY - box.top, Math.exp(-ev.deltaY * 0.0015));
+  }, { passive: false });
+
+  svg.addEventListener("keydown", (ev) => {
+    const g = ev.target.closest?.(".ent");
+    if (!g || (ev.key !== "Enter" && ev.key !== " ")) {
+      return;
+    }
+    ev.preventDefault();
+    select(g.dataset.id);
+  });
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.matches?.("input, textarea") || !$("flow").hidden) {
+      return;
+    }
+    if (ev.key === "Escape") {
+      select(null);
+    }
+    if (ev.key === "f" || ev.key === "F") {
+      fit();
+    }
+    if (ev.key === "p" || ev.key === "P") {
+      togglePanel();
+    }
+  });
+
+  panel.addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-go]");
+    if (!b) {
+      return;
+    }
+    select(b.dataset.go, Reveal.CENTER);
+  });
+
+  q.addEventListener("input", paint);
+  q.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") {
+      return;
+    }
+    q.value = "";
+    paint();
+  });
+
+  for (const id of ["f-fk", "f-value", "f-http", "f-psp"]) {
+    $(id).addEventListener("change", redraw);
+  }
+
+  // Side panel: shown or hidden, remembered between visits.
+  const Panel = { SHOWN: "shown", HIDDEN: "hidden" };
+  const PANEL_STORE = "pourboire-er-panel";
+
+  const setPanel = (mode) => {
+    const hidden = mode === Panel.HIDDEN;
+    const before = size().width;
+    $("model").classList.toggle("nopanel", hidden);
+    $("b-panel").textContent = hidden ? "Show panel" : "Hide panel";
+    $("b-panel").setAttribute("aria-pressed", String(!hidden));
+    try { localStorage.setItem(PANEL_STORE, mode); } catch {}
+
+    // Keep the diagram where it was on screen while the canvas resizes.
+    const after = size().width;
+    if (before && after) {
+      state.view.x += (after - before) / 2;
+      apply();
+    }
+  };
+
+  const togglePanel = () => setPanel($("model").classList.contains("nopanel") ? Panel.SHOWN : Panel.HIDDEN);
+
+  $("b-panel").addEventListener("click", togglePanel);
+
+  try {
+    if (localStorage.getItem(PANEL_STORE) === Panel.HIDDEN) {
+      setPanel(Panel.HIDDEN);
+    }
+  } catch {}
+
+  const zoomCenter = (f) => zoomAt(size().width / 2, size().height / 2, f);
+  $("b-in").addEventListener("click", () => zoomCenter(1.25));
+  $("b-out").addEventListener("click", () => zoomCenter(0.8));
+  $("b-fit").addEventListener("click", fit);
+  $("b-reset").addEventListener("click", () => {
+    for (const e of ENTITIES) {
+      [e.x, e.y] = HOME[e.id];
+    }
+    try { localStorage.removeItem(STORE); } catch {}
+    redraw();
+    fit();
+  });
+
+
+  // ---- Views ----------------------------------------------------------------
+
+  const View = { MODEL: "model", FLOW: "flow" };
+  let fitted = false;
+
+  const setView = (v) => {
+    const flow = v === View.FLOW;
+    $("model").hidden = flow;
+    $("flow").hidden = !flow;
+    document.body.classList.toggle("flowing", flow);
+    $("v-model").setAttribute("aria-pressed", String(!flow));
+    $("v-flow").setAttribute("aria-pressed", String(flow));
+    if (location.hash !== "#" + v) {
+      location.hash = v;
+    }
+
+    // The canvas has no size while hidden: fit on its first showing.
+    if (!flow && !fitted) {
+      fit();
+      fitted = true;
+    }
+  };
+
+  $("v-model").addEventListener("click", () => setView(View.MODEL));
+  $("v-flow").addEventListener("click", () => setView(View.FLOW));
+  addEventListener("hashchange", () => setView(location.hash === "#flow" ? View.FLOW : View.MODEL));
+
+  // A table chip in the flow opens it in the model.
+  $("flow").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-ent]");
+    if (!b) {
+      return;
+    }
+    setView(View.MODEL);
+    select(b.dataset.ent, Reveal.CENTER);
+  });
+
+  panel.addEventListener("click", (ev) => {
+    if (ev.target.closest("[data-view]")) {
+      setView(View.FLOW);
+    }
+  });
+
+
+  // ---- Payout flow: worked example -------------------------------------------
+
+  const PEOPLE = [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }, { id: 3, name: "Chloé" }];
+  const MIN_TIP = 100, MAX_TIP = 50000;  // CHECK tip_amount_in_range
+  const PY_EPOCH = 719163;               // date(1970, 1, 1).toordinal()
+  const TIP_RE = /^(\d{1,3})(?:[.,](\d{1,2}))?$/;
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+  const SAMPLE = [
+    { day: "2026-11-02", shift: "Morning", tips: "4.00 + 6.00", present: [1, 2, 3] },
+    { day: "2026-11-02", shift: "Evening", tips: "25.00", present: [1, 2] },
+    { day: "2026-11-03", shift: "Morning", tips: "", present: [2] },
+    { day: "2026-11-03", shift: "Evening", tips: "7.00", present: [1, 3] },
+    { day: "2026-11-04", shift: "Morning", tips: "3.00 + 9.01", present: [1, 2, 3] },
+    { day: "2026-11-04", shift: "Evening", tips: "5.00", present: [3] },
+  ];
+
+  const utc = (iso) => {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+
+  // Python's date.toordinal(), so the leftover cents rotate as in split_pot.
+  const ordinal = (iso) => Math.floor(utc(iso).getTime() / 86400000) + PY_EPOCH;
+
+  const dayLabel = (iso) => `${WEEKDAYS[utc(iso).getUTCDay()]} ${utc(iso).getUTCDate()} Nov`;
+
+  const euro = (c) => `€${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+
+  const nameOf = (id) => PEOPLE.find((x) => x.id === id).name;
+
+  // Euros typed as text, to integer cents: "4,5 + 6" -> [450, 600]. No float.
+  const parseTips = (text) => {
+    const tips = [], bad = [];
+    for (const part of text.split("+").map((x) => x.trim()).filter(Boolean)) {
+      const m = TIP_RE.exec(part);
+      const cents = m ? Number(m[1]) * 100 + Number((m[2] || "0").padEnd(2, "0")) : NaN;
+      if (Number.isNaN(cents) || cents < MIN_TIP || cents > MAX_TIP) {
+        bad.push(part);
+        continue;
+      }
+      tips.push(cents);
+    }
+    return { tips, bad };
+  };
+
+  // Same as api/team/split.py: equal shares, leftover cents one per person,
+  // starting at position (day ordinal % count) of the sorted ids.
+  const splitPot = (pot, ids, iso) => {
+    const sorted = [...ids].sort((a, b) => a - b);
+    const count = sorted.length;
+    const base = Math.floor(pot / count), leftover = pot % count;
+    const first = ordinal(iso) % count;
+
+    const shares = new Map();
+    sorted.forEach((id, pos) => {
+      const more = (((pos - first) % count) + count) % count < leftover;
+      shares.set(id, more ? base + 1 : base);
+    });
+    return { shares, base, leftover, firstId: sorted[first] };
+  };
+
+  const exRows = () => SAMPLE.map((x, i) => `<tr>
+      <td>${esc(dayLabel(x.day))}<small>${esc(x.shift)}</small></td>
+      <td><input type="text" id="t-${i}" inputmode="decimal" value="${esc(x.tips)}" aria-label="Tips of ${esc(dayLabel(x.day) + " " + x.shift)}"></td>
+      <td class="who">${PEOPLE.map((m) => `<label><input type="checkbox" id="p-${i}-${m.id}"${x.present.includes(m.id) ? " checked" : ""}>${esc(m.name)}</label>`).join("")}</td>
+      <td id="pot-${i}"></td>
+      <td id="split-${i}"></td></tr>`).join("");
+
+  const status = (ok, text) => `<p class="status ${ok ? "ok" : "ko"}">${text}</p>`;
+
+  const compute = () => {
+    const share = new Map(PEOPLE.map((m) => [m.id, 0]));
+    const worked = new Map(PEOPLE.map((m) => [m.id, 0]));
+    const linked = new Map(PEOPLE.map((m) => [m.id, 0]));
+    let pot = 0, unallocated = 0, bad = 0;
+
+    SAMPLE.forEach((x, i) => {
+      const { tips, bad: wrong } = parseTips($(`t-${i}`).value);
+      const ids = PEOPLE.filter((m) => $(`p-${i}-${m.id}`).checked).map((m) => m.id);
+      const slot = tips.reduce((a, b) => a + b, 0);
+      pot += slot;
+      bad += wrong.length;
+
+      $(`t-${i}`).classList.toggle("bad", wrong.length > 0);
+      $(`pot-${i}`).innerHTML = `${euro(slot)}<small>${tips.length} tip${tips.length === 1 ? "" : "s"}</small>`;
+
+      // Nobody present: the pot has nobody to share it.
+      if (!ids.length) {
+        unallocated += slot;
+        $(`split-${i}`).innerHTML = slot ? `<span class="warn">Nobody present: unallocated</span>` : "—";
+        return;
+      }
+
+      const sp = splitPot(slot, ids, x.day);
+      for (const [id, c] of sp.shares) {
+        share.set(id, share.get(id) + c);
+        worked.set(id, worked.get(id) + 1);
+        linked.set(id, linked.get(id) + tips.length);
+      }
+
+      const chips = [...sp.shares].map(([id, c]) =>
+        `<span class="sh">${esc(nameOf(id))} ${euro(c)}${c > sp.base ? "<b>+1</b>" : ""}</span>`).join("");
+      const rot = sp.leftover ? `<small>${sp.leftover} leftover cent${sp.leftover === 1 ? "" : "s"}, from ${esc(nameOf(sp.firstId))} on</small>` : "";
+      $(`split-${i}`).innerHTML = chips + rot;
+    });
+
+    const payouts = PEOPLE.filter((m) => share.get(m.id) > 0);
+    const rows = payouts.reduce((n, m) => n + linked.get(m.id), 0);
+    const shared = payouts.reduce((n, m) => n + share.get(m.id), 0);
+
+    let head;
+    if (bad) {
+      head = status(false, "Fix the red amounts: a tip is €1 to €500 (CHECK tip_amount_in_range).");
+    } else if (!pot) {
+      head = status(false, "MonthNotPayable: No tips this month.");
+    } else if (unallocated) {
+      head = status(false, `MonthNotPayable: Some tips have nobody to share them (${euro(unallocated)}).`);
+    } else {
+      head = status(true, `Can close. ${payouts.length} payouts and ${rows} payout_tips rows. Shares add up to the pot: ${euro(shared)} = ${euro(pot)}.`);
+    }
+
+    const body = PEOPLE.map((m) => {
+      const c = share.get(m.id);
+      return `<tr><td>${esc(m.name)}</td><td>${worked.get(m.id)}</td><td>${c ? euro(c) : "No payout"}</td><td>${c ? linked.get(m.id) : "—"}</td></tr>`;
+    }).join("");
+
+    $("res").innerHTML = head +
+      `<table><tr><th>Member</th><th>Shifts worked</th><th>Payout</th><th>payout_tips rows</th></tr>${body}</table>`;
+  };
+
+  const buildExample = () => {
+    $("ex").querySelector("tbody").innerHTML = exRows();
+    compute();
+  };
+
+  $("ex").addEventListener("input", compute);
+  $("ex").addEventListener("change", compute);
+  $("ex-reset").addEventListener("click", buildExample);
+
+
+  // ---- Start --------------------------------------------------------------
+
+  load();
+  $("nodes").innerHTML = ENTITIES.map(nodeSvg).join("");
+  redraw();
+  showPanel();
+  buildExample();
+  setView(location.hash === "#flow" ? View.FLOW : View.MODEL);
+}
+</script>
+</body>
+</html>
