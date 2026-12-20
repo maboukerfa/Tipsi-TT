@@ -8,6 +8,9 @@ RUN npm ci
 # Next.js fixes the forwarding address at build time, not at startup.
 ARG API_URL
 ENV API_URL=$API_URL
+# Where the browser sends the card. Empty: the page's host, port 8011.
+ARG NEXT_PUBLIC_PSP_URL
+ENV NEXT_PUBLIC_PSP_URL=$NEXT_PUBLIC_PSP_URL
 COPY . .
 RUN npm run build
 
