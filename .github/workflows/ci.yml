@@ -1,0 +1,118 @@
+# The README's tests and lint, on every push to main and every pull request.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # Lint, format and types for all three. No database: runs beside the tests.
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # No floating v10 tag: setup-uv publishes exact versions only.
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          # Same as web/Dockerfile.
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: api ruff check
+        working-directory: api
+        run: uv run --locked ruff check
+      - name: api ruff format
+        working-directory: api
+        run: uv run --locked ruff format --check
+
+      - name: psp ruff check
+        working-directory: psp
+        run: uv run --locked ruff check
+      - name: psp ruff format
+        working-directory: psp
+        run: uv run --locked ruff format --check
+
+      - name: web install
+        working-directory: web
+        run: npm ci
+      - name: web lint
+        working-directory: web
+        run: npm run lint
+      # LayoutProps and other route types are generated, not in git.
+      - name: web types
+        working-directory: web
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+  api:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+
+    # Real PostgreSQL, as in Compose: the tests rely on its row locks.
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: pourboire
+          POSTGRES_USER: pourboire
+          POSTGRES_PASSWORD: pourboire
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username pourboire"
+          --health-interval 2s
+          --health-retries 30
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run python manage.py test --noinput
+
+  psp:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: psp
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run python -m unittest
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm test
