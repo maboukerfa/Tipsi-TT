@@ -7,6 +7,8 @@ PUBLIC = {
     "api/tips",
     "api/tips/<uuid:tip_id>",
     "api/webhooks/payments",
+    "api/session",
+    "api/login",
 }
 
 
