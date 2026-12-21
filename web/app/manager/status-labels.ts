@@ -5,4 +5,5 @@ export const STATUS_LABELS: Record<TipStatus, string> = {
   [TipStatus.Pending]: "En attente",
   [TipStatus.Confirmed]: "Confirmé",
   [TipStatus.Refused]: "Refusé",
+  [TipStatus.Held]: "À vérifier",
 };

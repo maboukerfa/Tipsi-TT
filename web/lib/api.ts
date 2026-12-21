@@ -4,6 +4,9 @@ export enum TipStatus {
   Pending = "PENDING",
   Confirmed = "CONFIRMED",
   Refused = "REFUSED",
+
+  /** Confirmed by the provider for another amount: for a human to check. In no pot. */
+  Held = "HELD",
 }
 
 export enum HttpStatus {
@@ -70,6 +73,9 @@ export enum EventKind {
 
   /** The reconciler refused it, unknown to the provider: nobody was charged. */
   Unknown = "UNKNOWN",
+
+  /** Confirmed for another amount than ours: held. */
+  Mismatch = "MISMATCH",
 }
 
 export type Tip = {

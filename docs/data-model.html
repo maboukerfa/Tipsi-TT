@@ -404,7 +404,7 @@ first = day.toordinal() % count   # position in the sorted member ids</pre>
         ["id", "uuid", "PK", "Made by the server (uuid4). Sent to the simulator as the payment reference."],
         ["idempotency_key", "uuid", "UK", "Sent by the browser in the Idempotency-Key header. Same key, same tip."],
         ["amount_cents", "integer", "", "€1 to €500, in cents."],
-        ["status", "varchar(10)", "", "PENDING | CONFIRMED | REFUSED. Default PENDING."],
+        ["status", "varchar(10)", "", "PENDING | CONFIRMED | REFUSED | HELD. Default PENDING. HELD: confirmed for another amount, in no pot."],
         ["day", "date", "IX", "Business day: changes at 05:00 Paris time. Set once, from created_at."],
         ["shift", "varchar(10)", "", "MORNING | EVENING. Set once, from created_at."],
         ["created_at", "timestamptz", "", ""],
@@ -426,7 +426,7 @@ first = day.toordinal() % count   # position in the sorted member ids</pre>
       fields: [
         ["id", "bigint", "PK", ""],
         ["tip_id", "uuid", "FK IX", "on_delete=CASCADE."],
-        ["kind", "varchar(12)", "", "REQUESTED | UNREACHABLE | UNANSWERED | WEBHOOK | DUPLICATE | CONFLICT | RECONCILED | UNKNOWN"],
+        ["kind", "varchar(12)", "", "REQUESTED | UNREACHABLE | UNANSWERED | WEBHOOK | DUPLICATE | CONFLICT | RECONCILED | UNKNOWN | MISMATCH"],
         ["outcome", "varchar(10)", "", "CONFIRMED | REFUSED. Blank when the event carries none."],
         ["at", "timestamptz", "IX", ""],
       ],

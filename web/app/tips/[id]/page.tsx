@@ -103,6 +103,16 @@ function Status({ tip, slow }: { tip: Tip | null; slow: boolean }) {
     );
   }
 
+  // Charged, but not the amount asked: the restaurant must check.
+  if (tip?.status === TipStatus.Held) {
+    return (
+      <>
+        <h1>Paiement à vérifier</h1>
+        <p>Le montant débité diffère de celui demandé. Le restaurant va vérifier.</p>
+      </>
+    );
+  }
+
   return (
     <>
       <Spinner />

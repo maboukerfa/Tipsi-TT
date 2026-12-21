@@ -92,8 +92,9 @@ class SettleMissedTipsTest(TestCase):
         settle_tip(tip.id, 1250, TipStatus.CONFIRMED)
         self.assertEqual(self.status(tip), TipStatus.CONFIRMED)
 
-    def test_other_amount_stays_pending(self):
-        # Same check as the webhook. The other tips are still settled.
+    def test_other_amount_is_held(self):
+        # Same check as the webhook. Held, it blocks no payout. The other tips
+        # are still settled.
         wrong, right = self.add_tip(), self.add_tip()
         self.payment_status.side_effect = lambda tip_id: Report(
             ProviderStatus.CONFIRMED, 999 if tip_id == wrong.id else 1250
@@ -101,7 +102,7 @@ class SettleMissedTipsTest(TestCase):
 
         settle_missed_tips()
 
-        self.assertEqual(self.status(wrong), TipStatus.PENDING)
+        self.assertEqual(self.status(wrong), TipStatus.HELD)
         self.assertEqual(self.status(right), TipStatus.CONFIRMED)
 
     def test_refusal_with_other_amount(self):

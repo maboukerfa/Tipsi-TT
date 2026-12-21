@@ -818,7 +818,8 @@ th {
 }
 
 .badge.refused,
-.badge.late {
+.badge.late,
+.badge.held {
   color: #ffb3ab;
   background: #46191a;
 }

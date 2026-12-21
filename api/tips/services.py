@@ -100,8 +100,10 @@ def settle_tip(tip_id, amount_cents, outcome, by=EventKind.WEBHOOK, event_id=Non
     """
     tip = find_tip(tip_id)
 
-    # A refusal moved no money: its amount does not matter.
+    # A refusal moved no money: its amount does not matter. Money moved for
+    # another amount: held, so a human checks it and its month can be paid.
     if tip.amount_cents != amount_cents and outcome != TipStatus.REFUSED:
+        _hold(tip.id)
         raise AmountMismatch
 
     # Noted with the settle or not at all: a failure lets the retry through.
@@ -175,6 +177,13 @@ def tip_events(tip_id):
     """The tip's history, oldest first."""
     tip = find_tip(tip_id)
     return list(tip.events.order_by("at", "id"))
+
+
+def _hold(tip_id):
+    """HELD and its MISMATCH event, committed together. Held already: nothing."""
+    with transaction.atomic():
+        if Tip.objects.settle(tip_id, TipStatus.HELD):
+            _record(tip_id, EventKind.MISMATCH, TipStatus.CONFIRMED)
 
 
 def _refuse_unknown(tip_id, cutoff):

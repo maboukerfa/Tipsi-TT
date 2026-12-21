@@ -19,7 +19,7 @@ from team.tests.test_team import ManagerTestCase
 from tips.day import Shift, today
 from tips.models import Tip, TipStatus
 from tips.provider import WEBHOOK_DEADLINE, ProviderError, ProviderStatus, Report
-from tips.services import confirmed_tips
+from tips.services import AmountMismatch, confirmed_tips, settle_tip
 
 SECRET = "test-secret"
 JSON = "application/json"
@@ -331,6 +331,15 @@ class PayTest(PayoutTestCase):
 
         Tip.objects.filter(id=tip.id).update(status=TipStatus.REFUSED)
         self.assertEqual(self.pay(), 204)
+
+    def test_held_tip_blocks_nothing(self):
+        # Confirmed for another amount: held for a human, in no payout.
+        tip = self.add_tip(800, TipStatus.PENDING, day=DAY)
+        with self.assertRaises(AmountMismatch):
+            settle_tip(tip.id, 1, TipStatus.CONFIRMED)
+
+        self.assertEqual(self.pay(), 204)
+        self.assertEqual(sum(cents for _, cents, _ in self.provider.received), 1001)
 
     def test_counts_pending_tips(self):
         # Shown before "Verser", so the refusal is no surprise.

@@ -178,9 +178,11 @@ class WebhookTest(TestCase):
         self.assert_status(TipStatus.PENDING)
 
     def test_wrong_amount(self):
+        # Money moved for an amount we did not ask: held for a human. Pending,
+        # it would block its month's payouts forever.
         self.assertEqual(self.send(amount_cents=1).status_code, 422)
 
-        self.assert_status(TipStatus.PENDING)
+        self.assert_status(TipStatus.HELD)
 
     def test_refusal_with_wrong_amount(self):
         # No money moved: the amount does not matter.
