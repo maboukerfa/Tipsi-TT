@@ -151,3 +151,5 @@ J'ai travaillé avec Claude Code, étape par étape : un plan, une étape à la 
 | `api` | `DEMO=1 docker compose run --rm api python manage.py test` | `uv run ruff check` |
 | `psp` | `uv run python -m unittest` | `uv run ruff check` |
 | `web` | `npm test` | `npm run lint` |
+
+**De bout en bout**, pile lancée avec `DEMO=1` : `npm run e2e` dans `web/`. Un téléphone paie avec la carte acceptée puis la refusée ; le gérant voit le pourboire. Chromium s'installe une fois avec `npx playwright install chromium`.
