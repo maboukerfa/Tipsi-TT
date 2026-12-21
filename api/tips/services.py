@@ -132,14 +132,22 @@ def settle_missed_tips():
     """Ask the provider about tips pending past the webhook deadline.
 
     Their webhook was lost, if the app was down while the provider retried.
-    Raises ProviderError if the provider does not answer: the next run asks again.
+    Returns how many got no usable answer: the next run asks again.
     """
     cutoff = timezone.now() - WEBHOOK_DEADLINE
     stale = Tip.objects.filter(status=TipStatus.PENDING, requested_at__lt=cutoff)
     provider = payment_provider()
+    unanswered = 0
 
     for tip in stale:
-        report = provider.payment_status(tip.id)
+        # A 5xx or an unreadable answer about one tip must not stop the others,
+        # nor the payouts after them.
+        try:
+            report = provider.payment_status(tip.id)
+        except ProviderError as error:
+            logger.error("Tip %s: no usable answer from the provider: %s", tip.id, error)
+            unanswered += 1
+            continue
 
         # Never reached the provider: nobody was charged. If the customer
         # retried while we asked, requested_at moved and this does nothing.
@@ -159,6 +167,8 @@ def settle_missed_tips():
             continue
 
         logger.warning("Tip %s: webhook missed, the provider says %s", tip.id, report.status)
+
+    return unanswered
 
 
 def tip_events(tip_id):
