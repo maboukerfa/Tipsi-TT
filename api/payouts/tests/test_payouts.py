@@ -19,7 +19,7 @@ from team.tests.test_team import ManagerTestCase
 from tips.day import Shift, today
 from tips.models import Tip, TipStatus
 from tips.provider import WEBHOOK_DEADLINE, ProviderError, ProviderStatus, Report
-from tips.services import confirmed_tips
+from tips.services import AmountMismatch, confirmed_tips, settle_tip
 
 SECRET = "test-secret"
 JSON = "application/json"
@@ -52,7 +52,12 @@ class FakeProvider:
         if self.works_for == 0:
             raise ProviderError("down")
 
-        return self.reports.get(reference)
+        # An error stored as the report: a bad answer about this one only.
+        report = self.reports.get(reference)
+        if isinstance(report, ProviderError):
+            raise report
+
+        return report
 
 
 @override_settings(PSP_WEBHOOK_SECRET=SECRET)
@@ -156,6 +161,28 @@ class SettleMissedTest(PayoutTestCase):
         settle_missed_payouts()
 
         self.assertEqual(self.statuses(), {"Ana": "PENDING", "Bob": "CONFIRMED"})
+
+    def test_one_bad_answer_stops_nothing(self):
+        self.provider.reports[self.payout(self.ana).reference] = ProviderError("unreadable")
+        self.report(self.bob, ProviderStatus.CONFIRMED)
+
+        with self.assertLogs("payouts.services", "ERROR"):
+            self.assertEqual(settle_missed_payouts(), 1)
+
+        self.assertEqual(self.statuses(), {"Ana": "PENDING", "Bob": "CONFIRMED"})
+
+    def test_command_asks_payouts_when_tips_fail(self):
+        # Before, a bad answer about one tip skipped every payout, at every run.
+        self.add_tip(800, TipStatus.PENDING, day=DAY)
+        Tip.objects.update(requested_at=timezone.now() - WEBHOOK_DEADLINE * 2)
+        self.report(self.ana, ProviderStatus.CONFIRMED)
+
+        with patch("tips.services.payment_provider") as tips_provider:
+            tips_provider.return_value.payment_status.side_effect = ProviderError("5xx")
+            with self.assertLogs("tips.services", "ERROR"), self.assertRaises(CommandError):
+                call_command("reconcile")
+
+        self.assertEqual(self.statuses()["Ana"], "CONFIRMED")
 
     def test_command(self):
         self.report(self.ana, ProviderStatus.CONFIRMED)
@@ -304,6 +331,15 @@ class PayTest(PayoutTestCase):
 
         Tip.objects.filter(id=tip.id).update(status=TipStatus.REFUSED)
         self.assertEqual(self.pay(), 204)
+
+    def test_held_tip_blocks_nothing(self):
+        # Confirmed for another amount: held for a human, in no payout.
+        tip = self.add_tip(800, TipStatus.PENDING, day=DAY)
+        with self.assertRaises(AmountMismatch):
+            settle_tip(tip.id, 1, TipStatus.CONFIRMED)
+
+        self.assertEqual(self.pay(), 204)
+        self.assertEqual(sum(cents for _, cents, _ in self.provider.received), 1001)
 
     def test_counts_pending_tips(self):
         # Shown before "Verser", so the refusal is no surprise.

@@ -22,7 +22,7 @@ from team.services import close_month, closed_months, is_closed
 from team.stats import month_presence, month_total, unstaffed_shifts
 from tips.day import Shift, today
 from tips.models import ReceivedEvent, Tip
-from tips.provider import WEBHOOK_DEADLINE, ProviderStatus, payment_provider
+from tips.provider import WEBHOOK_DEADLINE, ProviderError, ProviderStatus, payment_provider
 from tips.services import confirmed_cents, confirmed_tips, count_pending_tips, tip_months
 
 logger = logging.getLogger(__name__)
@@ -261,14 +261,26 @@ def settle_missed_payouts():
 
     Unknown to the provider, it stays pending, unlike a tip: "Verser" may be
     sending it right now, and a refusal would let the next click pay it again.
+
+    Returns how many got no usable answer: the next run asks again.
     """
     stale = Payout.objects.filter(
         status=PayoutStatus.PENDING, created_at__lt=timezone.now() - WEBHOOK_DEADLINE
     )
     provider = payment_provider()
+    unanswered = 0
 
     for payout in stale:
-        report = provider.payout_status(payout.reference)
+        # One bad answer must not stop the others.
+        try:
+            report = provider.payout_status(payout.reference)
+        except ProviderError as error:
+            logger.error(
+                "Payout %s: no usable answer from the provider: %s", payout.reference, error
+            )
+            unanswered += 1
+            continue
+
         if report is None or report.status == ProviderStatus.PENDING:
             continue
 
@@ -283,6 +295,8 @@ def settle_missed_payouts():
         logger.warning(
             "Payout %s: webhook missed, the provider says %s", payout.reference, report.status
         )
+
+    return unanswered
 
 
 def _is_over(total):

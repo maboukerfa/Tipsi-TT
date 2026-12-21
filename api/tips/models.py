@@ -16,6 +16,10 @@ class TipStatus(models.TextChoices):
     CONFIRMED = "CONFIRMED"
     REFUSED = "REFUSED"
 
+    # Confirmed by the provider for another amount: for a human to check. Final
+    # here, in no pot, and it blocks no payout.
+    HELD = "HELD"
+
 
 class TipQuerySet(models.QuerySet):
     def mark_requested(self, tip_id):
@@ -105,6 +109,7 @@ class EventKind(models.TextChoices):
     CONFLICT = "CONFLICT"  # Another result once settled, ignored.
     RECONCILED = "RECONCILED"  # No webhook: the reconciler asked and settled it.
     UNKNOWN = "UNKNOWN"  # Unknown to the provider: refused, nobody charged.
+    MISMATCH = "MISMATCH"  # Confirmed for another amount: held.
 
 
 class TipEvent(models.Model):

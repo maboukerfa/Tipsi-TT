@@ -16,6 +16,7 @@ const KIND_LABELS: Record<EventKind, string> = {
   [EventKind.Conflict]: "Résultat contradictoire ignoré",
   [EventKind.Reconciled]: "Webhook manqué : résultat demandé au prestataire",
   [EventKind.Unknown]: "Inconnu du prestataire : refusé",
+  [EventKind.Mismatch]: "Confirmé pour un autre montant : à vérifier",
 };
 
 /** Results that changed nothing: shown muted. */

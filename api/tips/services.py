@@ -100,8 +100,10 @@ def settle_tip(tip_id, amount_cents, outcome, by=EventKind.WEBHOOK, event_id=Non
     """
     tip = find_tip(tip_id)
 
-    # A refusal moved no money: its amount does not matter.
+    # A refusal moved no money: its amount does not matter. Money moved for
+    # another amount: held, so a human checks it and its month can be paid.
     if tip.amount_cents != amount_cents and outcome != TipStatus.REFUSED:
+        _hold(tip.id)
         raise AmountMismatch
 
     # Noted with the settle or not at all: a failure lets the retry through.
@@ -132,14 +134,22 @@ def settle_missed_tips():
     """Ask the provider about tips pending past the webhook deadline.
 
     Their webhook was lost, if the app was down while the provider retried.
-    Raises ProviderError if the provider does not answer: the next run asks again.
+    Returns how many got no usable answer: the next run asks again.
     """
     cutoff = timezone.now() - WEBHOOK_DEADLINE
     stale = Tip.objects.filter(status=TipStatus.PENDING, requested_at__lt=cutoff)
     provider = payment_provider()
+    unanswered = 0
 
     for tip in stale:
-        report = provider.payment_status(tip.id)
+        # A 5xx or an unreadable answer about one tip must not stop the others,
+        # nor the payouts after them.
+        try:
+            report = provider.payment_status(tip.id)
+        except ProviderError as error:
+            logger.error("Tip %s: no usable answer from the provider: %s", tip.id, error)
+            unanswered += 1
+            continue
 
         # Never reached the provider: nobody was charged. If the customer
         # retried while we asked, requested_at moved and this does nothing.
@@ -160,11 +170,20 @@ def settle_missed_tips():
 
         logger.warning("Tip %s: webhook missed, the provider says %s", tip.id, report.status)
 
+    return unanswered
+
 
 def tip_events(tip_id):
     """The tip's history, oldest first."""
     tip = find_tip(tip_id)
     return list(tip.events.order_by("at", "id"))
+
+
+def _hold(tip_id):
+    """HELD and its MISMATCH event, committed together. Held already: nothing."""
+    with transaction.atomic():
+        if Tip.objects.settle(tip_id, TipStatus.HELD):
+            _record(tip_id, EventKind.MISMATCH, TipStatus.CONFIRMED)
 
 
 def _refuse_unknown(tip_id, cutoff):

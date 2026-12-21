@@ -9,7 +9,7 @@ from django.utils import timezone
 from tips.day import Shift
 from tips.models import EventKind, Tip, TipEvent, TipStatus
 from tips.provider import WEBHOOK_DEADLINE, NoAnswer, ProviderError, ProviderStatus, Report
-from tips.services import request_tip, settle_missed_tips, settle_tip
+from tips.services import AmountMismatch, request_tip, settle_missed_tips, settle_tip
 
 LONG_AGO = WEBHOOK_DEADLINE * 2
 TOKEN = "tok_test"
@@ -81,6 +81,14 @@ class RecordTest(TestCase):
                 (EventKind.CONFLICT, TipStatus.REFUSED),
             ],
         )
+
+    def test_held(self):
+        tip = add_tip()
+
+        with self.assertRaises(AmountMismatch):
+            settle_tip(tip.id, 1, TipStatus.CONFIRMED)
+
+        self.assertEqual(history(tip), [(EventKind.MISMATCH, TipStatus.CONFIRMED)])
 
     def test_reconciled(self):
         tip = add_tip()

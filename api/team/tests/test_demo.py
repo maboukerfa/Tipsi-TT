@@ -27,7 +27,8 @@ class LoadDemoTest(TestCase):
         now = day_summary(today())
         yesterday = day_summary(today() - timedelta(days=1))
 
-        self.assertEqual({tip.status for tip in now.tips}, set(TipStatus.values))
+        statuses = {TipStatus.PENDING, TipStatus.CONFIRMED, TipStatus.REFUSED}
+        self.assertEqual({tip.status for tip in now.tips}, statuses)
         self.assertEqual((now.pot_cents, yesterday.pot_cents), (1350, 2600))
         self.assertEqual(
             (now.stats.day.unallocated_cents, yesterday.stats.day.unallocated_cents), (0, 0)

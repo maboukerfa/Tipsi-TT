@@ -92,8 +92,9 @@ class SettleMissedTipsTest(TestCase):
         settle_tip(tip.id, 1250, TipStatus.CONFIRMED)
         self.assertEqual(self.status(tip), TipStatus.CONFIRMED)
 
-    def test_other_amount_stays_pending(self):
-        # Same check as the webhook. The other tips are still settled.
+    def test_other_amount_is_held(self):
+        # Same check as the webhook. Held, it blocks no payout. The other tips
+        # are still settled.
         wrong, right = self.add_tip(), self.add_tip()
         self.payment_status.side_effect = lambda tip_id: Report(
             ProviderStatus.CONFIRMED, 999 if tip_id == wrong.id else 1250
@@ -101,7 +102,7 @@ class SettleMissedTipsTest(TestCase):
 
         settle_missed_tips()
 
-        self.assertEqual(self.status(wrong), TipStatus.PENDING)
+        self.assertEqual(self.status(wrong), TipStatus.HELD)
         self.assertEqual(self.status(right), TipStatus.CONFIRMED)
 
     def test_refusal_with_other_amount(self):
@@ -113,10 +114,28 @@ class SettleMissedTipsTest(TestCase):
         self.assertEqual(self.status(tip), TipStatus.REFUSED)
 
     def test_provider_down(self):
+        # Counted, not raised: the payouts must still be asked about.
         tip = self.add_tip()
         self.payment_status.side_effect = ProviderError("down")
 
-        with self.assertRaises(ProviderError):
-            settle_missed_tips()
+        with self.assertLogs("tips.services", "ERROR"):
+            self.assertEqual(settle_missed_tips(), 1)
 
         self.assertEqual(self.status(tip), TipStatus.PENDING)
+
+    def test_one_bad_answer_stops_nothing(self):
+        # A 5xx or an unreadable answer about one tip.
+        bad, good = self.add_tip(), self.add_tip()
+
+        def answer(tip_id):
+            if tip_id == bad.id:
+                raise ProviderError("unreadable answer")
+            return Report(ProviderStatus.CONFIRMED, 1250)
+
+        self.payment_status.side_effect = answer
+
+        with self.assertLogs("tips.services", "ERROR"):
+            self.assertEqual(settle_missed_tips(), 1)
+
+        self.assertEqual(self.status(bad), TipStatus.PENDING)
+        self.assertEqual(self.status(good), TipStatus.CONFIRMED)

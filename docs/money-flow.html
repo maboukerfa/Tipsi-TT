@@ -303,6 +303,7 @@ const S = {
   pending: { who: "customer", url: `/tips/${TIP}`, title: "Paiement en cours…", lines: ["5,00 €"], tone: "wait" },
   thanks: { who: "customer", url: `/tips/${TIP}`, title: "Merci !", lines: ["Votre pourboire de 5,00 € est bien reçu."], tone: "ok" },
   refused: { who: "customer", url: `/tips/${TIP}`, title: "Paiement refusé", lines: ["Rien n'a été débité."], tone: "bad" },
+  held: { who: "customer", url: `/tips/${TIP}`, title: "Paiement à vérifier", lines: ["Le montant débité diffère de celui demandé. Le restaurant va vérifier."], tone: "bad" },
 };
 
 const P = {
@@ -405,11 +406,11 @@ const P = {
   }),
   reply: (t, status) => ({
     t, from: "api", to: "customer", kind: "res", label: `200 · ${status}`,
-    tone: status === "CONFIRMED" ? "ok" : status === "REFUSED" ? "bad" : undefined,
+    tone: status === "CONFIRMED" ? "ok" : status === "PENDING" ? undefined : "bad",
     detail: json({ id: TIP, amount_cents: TIP_CENTS, status }),
     why: status === "PENDING" ? "Still pending: ask again in a second." : "Settled: the page stops asking.",
     code: ["web/app/tips/[id]/page.tsx · Status"],
-    screen: status === "CONFIRMED" ? S.thanks : status === "REFUSED" ? S.refused : S.pending,
+    screen: { CONFIRMED: S.thanks, REFUSED: S.refused, HELD: S.held }[status] ?? S.pending,
   }),
   due: (t) => ({
     t, from: "loop", to: "store", label: "SELECT due payments",
@@ -597,7 +598,7 @@ const PAYIN = [
   },
   {
     id: "amount", title: "Amount differs",
-    intro: "The webhook reports another amount. Django refuses it with 422 and the tip stays PENDING.",
+    intro: "The webhook reports another amount. Django holds the tip, HELD, and answers 422. Held, it is in no pot and blocks no payout.",
     steps: [
       ...payinHead("card_ok", 2.6),
       P.due(3.1),
@@ -605,16 +606,18 @@ const PAYIN = [
       P.sig(3.11),
       { t: 3.12, from: "api", to: "db", label: "SELECT tip → 500 ≠ 50", tone: "bad",
         detail: "tip.amount_cents = 500\nwebhook amount_cents = 50\n→ AmountMismatch",
-        why: "Checked before anything is written. Confirming would record money that was not received. A REFUSED with another amount is applied: no money moved.",
-        code: ["api/tips/services.py · settle_tip"], touch: [["tip", TIP]] },
+        why: "Confirming would record money that was not received. Pending, the tip would block its month's payouts forever. HELD is final: a human checks it with the provider. A REFUSED with another amount is applied: no money moved.",
+        code: ["api/tips/services.py · settle_tip", "api/tips/services.py · _hold"],
+        set: [["tip", TIP, { status: "HELD", settled_at: at(3.12) }], ev(3.12, "MISMATCH", "CONFIRMED")] },
       { t: 3.13, from: "api", to: "loop", kind: "res", tone: "bad", label: "422 Amount differs",
         detail: json({ detail: "Amount differs." }),
         why: "Not a 2xx, so the simulator will try again.",
         code: ["api/tips/views.py · PaymentWebhookView.post"] },
       P.postpone(3.14, 1),
+      P.poll(3.6), P.reply(3.6, "HELD"),
       { t: 33, from: "loop", to: "store", label: "attempts 2 to 5: same 422",
         detail: "attempts = 5 → never sent again",
-        why: "The tip stays PENDING. The reconciler asks the provider a minute later, gets the same amount, and logs an error: fixed by hand.",
+        why: "Each retry finds the tip HELD already: nothing changes. The reconciler only asks about pending tips, so it leaves it alone.",
         code: ["psp/store.py · Store.due"], set: [["payment", TIP, { attempts: 5, due_at: NONE }]] },
     ],
   },
